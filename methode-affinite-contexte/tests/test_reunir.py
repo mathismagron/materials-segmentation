@@ -266,3 +266,11 @@ def test_niveau_relatif():
     M = {"n": n, "T": np.full((6, 6), 4.0) * n[:, None] * n}  # une seule matière : l'étendue est nulle, la borne protège
     assert len(np.unique(par_la_cote(M["T"], n, niveau_relatif(M)))) == 1
     assert lire_niveau("rel_0.35_10_0.25") == (0.35, 10.0, 0.25) and dire_niveau((0.35, 10.0, 0.25)) == "rel_0.35_10_0.25" and lire_niveau("-0.6") == -0.6
+
+
+def test_deux_groupes_que_rien_ne_distingue_se_reunissent_malgre_le_niveau():
+    jumelles = dict(tb=BLANC, cote=1.5)
+    assert groupes(deux(**jumelles), niveau=-3) == 2  # le niveau demande plus que la cote
+    assert groupes(R.avec_identique(deux(**jumelles), 0.15, 0.10), niveau=-3) == 1
+    for autre in (dict(tb=BLEU, cote=1.5), dict(tb=BLANC, cote=-0.5), dict(tb=BLANC, cote=1.5, b=0.6 * LOBE)):  # autre teinte, avis contraires, autre reflet
+        assert groupes(R.avec_identique(deux(**autre), 0.15, 0.10), niveau=-3, seuil=0) == 2, autre

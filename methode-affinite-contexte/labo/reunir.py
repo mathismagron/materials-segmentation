@@ -230,6 +230,22 @@ def avec_lisse(M, dossier):
     return {**M, "vetos": [*M.get("vetos", ()), (np.where(force[:, None] < miroirs.METAL, r, np.nan), pbr.resume, pbr.deux_matieres)]}
 
 
+def avec_identique(M, teinte, reflet):
+    """Le même objet, où deux groupes que les avis disent pareils (cote positive, sans niveau), de même teinte et de même reflet à géométrie égale, se réunissent quel que soit le niveau (E248). C'est P1 prise à la lettre.
+
+    Le niveau relatif demande plus de preuves quand l'objet n'a que des avis voisins. Il coupait ainsi des matières que rien ne distingue : ni les avis, ni la couleur, ni le reflet."""
+    return {**M, "identique": (teinte, reflet)} if teinte and reflet else M
+
+
+def jumeaux(M, g):
+    """Couples de groupes de cote positive et de même teinte, à comparer par leur reflet (`avec_identique`)."""
+    k = np.unique(g[M["n"] > 0])
+    u = (g[:, None] == k).astype(float)
+    n, C = u.T @ M["n"], (u.T @ M["couleur"])[:, :3] / (u.T @ M["noeuds"])[:, None]
+    ok = (u.T @ M["T"] @ u > 0) & (np.linalg.norm(C[:, None] - C[None], axis=-1) < M["identique"][0]) & (np.minimum(n[:, None], n) > 0)
+    return [(k[a], k[b]) for a, b in zip(*np.nonzero(np.triu(ok, 1)))]
+
+
 def reunir(M, niveau=NIVEAU, seuil=SEUIL, graine=0, memo=None, contact=0):
     """Matière de chaque pièce. `seuil` 0 : pas d'épreuve du décor. `memo` : ce qui est déjà calculé, à garder d'un réglage à l'autre."""
     memo = {} if memo is None else memo
@@ -248,6 +264,18 @@ def reunir(M, niveau=NIVEAU, seuil=SEUIL, graine=0, memo=None, contact=0):
             break
         _, a, b = min(E)
         g = np.where(g == b, a, g)  # la cote n'est pas relue : une moyenne ne dépasse pas la plus haute des deux, donc sans contact rien de neuf ne peut se réunir par elle
+    while M.get("identique"):
+        E = []
+        for a, b in jumeaux(M, g):
+            cle = graine, (g == a).tobytes(), (g == b).tobytes()
+            if cle not in memo:
+                memo[cle] = ecart_de_reflet(M, g == a, g == b, graine)
+            E.append((memo[cle], a, b))
+        E = [e for e in E if e[0] <= M["identique"][1]]  # faux pour NaN : sans reflet à comparer, rien n'est prouvé
+        if not E:
+            break
+        _, a, b = min(E)
+        g = np.where(g == b, a, g)
     return g[M["relais"]]
 
 
@@ -490,14 +518,14 @@ def officielle(objet, dossier):
 
 
 def nom_de(a, niveau):
-    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}{f'_plus{a.plus[1]:g}' if a.plus else ''}{'_pic' if a.pic else ''}{'_lisse' if a.lisse else ''}{'_serre' if a.serre else ''}{'_miroir' if a.miroir else ''}{f'_mates{a.mates:g}' if a.mates else ''}{'_accord' if a.autre else ''}".replace("|", "_") + (f"@{dire_niveau(niveau)}" if niveau else "")
+    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}{f'_plus{a.plus[1]:g}' if a.plus else ''}{'_pic' if a.pic else ''}{'_lisse' if a.lisse else ''}{'_serre' if a.serre else ''}{'_identique' if a.identique[0] else ''}{'_miroir' if a.miroir else ''}{f'_mates{a.mates:g}' if a.mates else ''}{'_accord' if a.autre else ''}".replace("|", "_") + (f"@{dire_niveau(niveau)}" if niveau else "")
 
 
 def faire_un(objet, a):
     M, memo, L = mesurer(objet, a), {}, []
     assert a.trame or not a.mates, "--mates va avec --trame"
     M = avec_trame(M, *a.trame, miroir=a.miroir, mates=a.mates) if a.trame else M
-    M = avec_serre(avec_lisse(avec_pic(avec_plus(M, *a.plus) if a.plus else M, a.pic), a.lisse), a.serre)
+    M = avec_identique(avec_serre(avec_lisse(avec_pic(avec_plus(M, *a.plus) if a.plus else M, a.pic), a.lisse), a.serre), *a.identique)
     for x in a.niveaux:
         carte = a.sortie / nom_de(a, x)
         x = niveau_relatif(M, *x) if isinstance(x, tuple) else x
@@ -507,7 +535,7 @@ def faire_un(objet, a):
             if faites:
                 print(f"{objet} : réunis d'après l'autre chaîne, cotes " + ", ".join(f"{c:+.2f}" for c, _, _ in faites), flush=True)
         L.append(ecrire(M, g, x, carte / objet / "3d"))
-        (carte / "reunion.json").write_text(json.dumps({"essai": a.essai, "niveau": x, "seuil": 0 if a.sans_decor else a.seuil, "contact": a.contact, "trame": [str(a.trame[0]), a.trame[1]] if a.trame else None, "plus": [str(a.plus[0]), a.plus[1]] if a.plus else None, "pic": str(a.pic) if a.pic else None, "lisse": str(a.lisse) if a.lisse else None, "serre": a.serre}), encoding="utf-8")
+        (carte / "reunion.json").write_text(json.dumps({"essai": a.essai, "niveau": x, "seuil": 0 if a.sans_decor else a.seuil, "contact": a.contact, "trame": [str(a.trame[0]), a.trame[1]] if a.trame else None, "plus": [str(a.plus[0]), a.plus[1]] if a.plus else None, "pic": str(a.pic) if a.pic else None, "lisse": str(a.lisse) if a.lisse else None, "serre": a.serre, "identique": list(a.identique)}), encoding="utf-8")
     return objet, len(M["n"]), L
 
 
@@ -518,9 +546,9 @@ def noter_un(objet, a):
         f = carte / objet / "3d" / f"{objet}_surface.npz"
         if f.exists():
             r = json.loads((carte / "reunion.json").read_text(encoding="utf-8"))
-            if M.get("essai") != [r["essai"], r.get("trame"), r.get("plus"), r.get("pic"), r.get("lisse"), r.get("serre", 0)]:
+            if M.get("essai") != [r["essai"], r.get("trame"), r.get("plus"), r.get("pic"), r.get("lisse"), r.get("serre", 0), r.get("identique", [0, 0])]:
                 M, memo = avec_trame(torch.load(mesures_de(a.sortie, r["essai"], objet), weights_only=False), *(r.get("trame") or (None, 0))), {}
-                M = avec_serre(avec_lisse(avec_pic(avec_plus(M, *(r.get("plus") or (None, 0))), r.get("pic")), r.get("lisse")), r.get("serre", 0)) | {"essai": [r["essai"], r.get("trame"), r.get("plus"), r.get("pic"), r.get("lisse"), r.get("serre", 0)]}
+                M = avec_identique(avec_serre(avec_lisse(avec_pic(avec_plus(M, *(r.get("plus") or (None, 0))), r.get("pic")), r.get("lisse")), r.get("serre", 0)), *r.get("identique", (0, 0))) | {"essai": [r["essai"], r.get("trame"), r.get("plus"), r.get("pic"), r.get("lisse"), r.get("serre", 0), r.get("identique", [0, 0])]}
             with np.load(f) as z:
                 e = z["matiere"]
             autres = [ari(M, reunir(M, r["niveau"], r["seuil"], t, memo, r["contact"])[M["l"]]) for t in TIRAGES[1:]] if r["seuil"] else []
@@ -668,6 +696,7 @@ def principal(argv=None):
             q.add_argument("--pic", type=Path, help="couleur du reflet de chaque pièce (`labo.pic lire`) : un veto entre groupes (E201)")
             q.add_argument("--lisse", type=Path, help="rugosité de chaque pièce (`labo.pbr_lampes pieces`) : un veto entre groupes non métalliques (E205)")
             q.add_argument("--serre", type=float, nargs="?", const=SERRE, default=0, help="l'épreuve du décor se tente aussi sous la borne de cote, si les reflets sont les mêmes à si peu près (E198)")
+            q.add_argument("--identique", type=lambda t: tuple(map(float, t.split(":"))), default=(0, 0), help="écart de teinte et écart de reflet sous lesquels deux groupes de cote positive se réunissent quel que soit le niveau (E248)")
             q.add_argument("--sans_decor", action="store_true")
             q.add_argument("--autre", help="cartes d'une autre chaîne (`<dossier>/<objet>/3d`, `{objet}` permis) : les groupes qu'elle réunit se réunissent si leur cote est positive (E162)")
             q.add_argument("--mates", type=float, default=0, help="preuve de plus demandée entre deux pièces mates (E171)")

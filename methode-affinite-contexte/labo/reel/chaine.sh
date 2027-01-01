@@ -25,7 +25,7 @@
 #   NOMMER=1   dit seulement le nom entier de la chaîne et son dossier, sans rien lire
 #   A_PART=loin   un même nom d'objet lu sur d'autres photos (autre MATERIALS_SEG_DATA) : dossier de travail et cartes à part, comme pour une règle de lampes
 # Une étape complète ne se refait pas : on compte ses fichiers. Sortie : $S/cartes/<NOM>_<objet>_b/<essai>/<objet>/3d, écrite aussi dans <dossier de la version>/carte.txt une fois finie
-set -u; o=$1; unset GRIS SANS_COULEUR SERRE PIC LISSE SOMBRE PIECES_DE PIECES_PAR VOTE REFLETS SANS_ENVERS ZRESEAUX REGLAGES POIDS ZERO TRAME LIT_AVIS; RESEAUX=; LUES=; TETES=; BORDS=; CONTACT=0; NIVEAU=0; . "$2"
+set -u; o=$1; unset GRIS SANS_COULEUR IDENTIQUE SERRE PIC LISSE SOMBRE PIECES_DE PIECES_PAR VOTE REFLETS SANS_ENVERS ZRESEAUX REGLAGES POIDS ZERO TRAME LIT_AVIS; RESEAUX=; LUES=; TETES=; BORDS=; CONTACT=0; NIVEAU=0; . "$2"
 s=${A_PART:+_$A_PART}  # tout ce qui change les mesures change aussi le nom et le dossier de travail
 case ${JETONS:-0} in 0) unset JETONS;; *) export JETONS; s+=_j$JETONS;; esac
 case ${LAMPES_ANGLE:-0} in 0) unset LAMPES_ANGLE LAMPES_MIN;; *) export LAMPES_ANGLE LAMPES_MIN=${LAMPES_MIN:-12}; s+=_l${LAMPES_ANGLE}m$LAMPES_MIN;; esac
@@ -121,6 +121,7 @@ if [ -n "${LISSE:-}" ]; then
   etape lisse "$X/lisse/$o.npz" 1 $P -W ignore -m labo.pbr_lampes groupes $Y/sortie $T/rugosite $X/lisse --objets $o; PLUS+=(--lisse $X/lisse); e+=_lisse
 fi
 if [ -n "${SERRE:-}" ]; then PLUS+=(--serre $SERRE); e+=_serre; fi
+if [ -n "${IDENTIQUE:-}" ]; then PLUS+=(--identique $IDENTIQUE); e+=_identique; fi  # même avis, même teinte, même reflet : réunis quel que soit le niveau (E248)
 [ "$NIVEAU" = 0 ] || e+="@$NIVEAU"; rm -rf "$C/${NOM}_$o/$e/$o" "$C/${NOM}_${o}_b/$e/$o"
 etape reunir "$C/${NOM}_$o/$e/$o/3d/${o}_*_v8.npz" $V reunir $C/${NOM}_$o --tetes "${A[@]}" "${PLUS[@]}"
 f=b

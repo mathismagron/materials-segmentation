@@ -5793,6 +5793,14 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Critère, écrit à 07:50 UTC avant la première carte** : G3 = G et ces deux règles, mêmes pièces. Elle remplace G si la moyenne des autres objets revient à moins de 0,02 de la chaîne figée, et si celle des chaussures ne baisse pas de plus de 0,005.
 - **Résultat partiel, 08:15 UTC, vingt-cinq objets** : G3 égale G partout, sauf le sac, qui passe de 0,703 à 0,867. Aucune chaussure ne bouge. Les coupures de la théière, de la jeep et de la perceuse ne viennent donc pas de là.
 
+### E248. Deux groupes que rien ne distingue sont la même matière
+
+- **Outil corrigé d'abord, 2027-01-01 à 08:30 UTC** : la mesure rapide des fiches E241 à E244 oubliait l'épreuve du décor et la trame, que la vraie chaîne applique. Refaite sur les pièces de G et sur cinquante objets, elle confirme ces fiches : deux graines de P9, pleine finesse, poids de D1 et part du zéro relatif ne changent rien au-delà du bruit, et la repeinture grise gagne 0,02 à 0,03 sur les chaussures pour 0,04 à 0,12 perdus ailleurs. Elle apprend aussi que **l'épreuve du décor vaut 0,034 sur les chaussures** et 0,037 sur les autres objets.
+- **Constat** : les coupures qui restent hors chaussures ont presque toutes une cote positive. Le zéro relatif, qui demande 2 à 3,6 de plus sur un objet aux avis voisins, les refuse quand même. Jeep : cote +3,1, écart de teinte 0,05, écart de reflet 0,09.
+- **Règle** (`labo.reunir --identique 0.15:0.10`) : deux groupes de cote positive, de teintes à moins de 0,15 et de reflets à moins de 0,10 à géométrie égale se réunissent quel que soit le niveau. C'est P1 à la lettre. Sans reflet comparable, la règle se tait. Parmi les couples de matières différentes des cinquante objets, aucun ne remplit les trois conditions : `obj_18` a un écart de reflet de 0,23, `minotaur` de 0,26.
+- **Mesure sur les pièces** : autres objets de 0,917 à 0,926, chaussures et appareils inchangés (0,887 et 0,730). Entre 0,10 et 0,30 de teinte et entre 0,08 et 0,12 de reflet, le résultat est le même. Choisie hors objet, toute la grille gagne encore 0,005.
+- **Critère, écrit à 08:45 UTC avant la première carte** : G4 = G3 et cette règle. Elle devient la version finale si les autres objets reviennent à moins de 0,02 de la chaîne figée, de bout en bout, sans que les chaussures perdent plus de 0,005.
+
 ### E247. Les douze chaussures scellées, une seule lecture
 
 - **Quoi** : `c13` à `c24`, chacune sous les deux appareils, soit vingt-quatre lectures. Recettes faites par un agent, jamais vues par moi ni par une version. Empreinte des recettes : `fb257c6e`.
