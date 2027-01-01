@@ -1,0 +1,2426 @@
+{
+ "note": "Scellées de juge230. Ne pas montrer au chercheur.",
+ "appareils": {
+  "a": {
+   "lampes": {
+    "genre": "martine",
+    "support": {
+     "rayon": 160.0,
+     "albedo": 0.03
+    }
+   },
+   "maillage": {
+    "genre": "scan",
+    "erreur_mm": 0.03,
+    "echelle_mm": 9.0,
+    "graine": 500
+   },
+   "photos": {
+    "genre": "martine",
+    "bruit": [
+     3e-09,
+     1.2e-05
+    ]
+   },
+   "poses": {
+    "n": 24,
+    "elevation": [
+     20,
+     70
+    ],
+    "distance": 600.0,
+    "mm_px": 0.25
+   }
+  },
+  "b": {
+   "lampes": {
+    "genre": "sphere",
+    "n": 30,
+    "rayon": 1000.0,
+    "bas": -0.72,
+    "graine": 700,
+    "inegales": 0.22
+   },
+   "maillage": {
+    "genre": "reconstruit",
+    "maille_mm": 0.75,
+    "vues": 90,
+    "lissage_mm": 1.0,
+    "erreur_mm": 0.3,
+    "echelle_mm": 45.0,
+    "normales_deg": 7.0,
+    "graine": 600
+   },
+   "photos": {
+    "genre": "huit_bits",
+    "coupes": 0.003,
+    "bruit": [
+     2e-07,
+     2e-05
+    ],
+    "jpeg": 95
+   },
+   "poses": {
+    "n": 24,
+    "elevation": [
+     -5,
+     72
+    ],
+    "distance": 850.0,
+    "mm_px": 0.27
+   }
+  }
+ },
+ "chaussures": {
+  "c13": {
+   "mm_px": {
+    "a": 0.223,
+    "b": 0.263
+   },
+   "type": "running",
+   "etat": "portée",
+   "teinte": "gris clair ton sur ton, orange",
+   "modele": {
+    "uid": "8f48b86d2ec24946b99097b6f7b94cf0",
+    "fichier": "objaverse/glb/8f48b86d2ec24946b99097b6f7b94cf0.glb",
+    "titre": "Shoes",
+    "auteur": "visionx",
+    "page": "https://sketchfab.com/3d-models/8f48b86d2ec24946b99097b6f7b94cf0",
+    "licence": "CC-BY-4.0",
+    "etiquettes": "",
+    "sha256": "2d37f0a291f08f82a28ba4d1defa8574cdda7e722a6bd47ea857ea3d1d53ebda"
+   },
+   "pieces": [
+    [
+     "*Object024*",
+     "mousse/clair"
+    ],
+    [
+     "*Shape022*",
+     "caoutchouc/gris"
+    ],
+    [
+     "*Object022*",
+     "daim/gris"
+    ],
+    [
+     "*Object021*",
+     "daim/gris"
+    ],
+    [
+     "*Object020*",
+     "daim/clair"
+    ],
+    [
+     "*Object017*",
+     "filet/clair"
+    ],
+    [
+     "*Object019*",
+     "filet/gris"
+    ],
+    [
+     "*Object016*",
+     "filet/clair"
+    ],
+    [
+     "*Object014*",
+     "nylon/gris"
+    ],
+    [
+     "*Plane009*",
+     "daim/orange"
+    ],
+    [
+     "*Object023*",
+     "simili/orange"
+    ],
+    [
+     "*Object018*",
+     "simili/gris"
+    ],
+    [
+     "*Plane010*",
+     "sangle/orange"
+    ],
+    [
+     "*Line002*",
+     "lacet/gris"
+    ],
+    [
+     "*Shape021*",
+     "tpu/gris"
+    ],
+    [
+     "*Object015*",
+     "tpu/clair"
+    ],
+    [
+     "*Shape020*",
+     "tpu/clair"
+    ],
+    [
+     "*Object025*",
+     "tpu/gris"
+    ],
+    [
+     "*Plane008*",
+     "simili/clair"
+    ],
+    [
+     "*",
+     "tpu/clair"
+    ]
+   ],
+   "matieres": {
+    "mousse": {
+     "sur": "mousse",
+     "r": 0.86,
+     "couleurs": {
+      "clair": [
+       0.55,
+       0.55,
+       0.54
+      ]
+     },
+     "tuile": [
+      "mousse_eva",
+      301,
+      null
+     ],
+     "f0": 0.032,
+     "sigma": 0.55,
+     "etat": [
+      "salete_incrustee",
+      302,
+      45.0,
+      0.7,
+      "bas"
+     ]
+    },
+    "caoutchouc": {
+     "sur": "caoutchouc",
+     "r": 0.47,
+     "couleurs": {
+      "gris": [
+       0.26,
+       0.26,
+       0.27
+      ]
+     },
+     "tuile": [
+      "soft_touch",
+      303,
+      null
+     ],
+     "f0": 0.04,
+     "sigma": 0.3,
+     "w2": 0.35,
+     "ratio2": 1.5
+    },
+    "daim": {
+     "sur": "cuir",
+     "r": 0.95,
+     "couleurs": {
+      "gris": [
+       0.26,
+       0.265,
+       0.28
+      ],
+      "clair": [
+       0.52,
+       0.52,
+       0.51
+      ],
+      "orange": [
+       0.58,
+       0.17,
+       0.03
+      ]
+     },
+     "tuile": [
+      "daim",
+      304,
+      null
+     ],
+     "f0": 0.028,
+     "sigma": 0.8,
+     "sheen": 0.45,
+     "sheen_r": 0.5,
+     "patine": 0.12
+    },
+    "filet": {
+     "sur": "tissu",
+     "r": 0.7,
+     "couleurs": {
+      "clair": [
+       0.52,
+       0.52,
+       0.51
+      ],
+      "gris": [
+       0.26,
+       0.265,
+       0.28
+      ]
+     },
+     "tuile": [
+      "mesh_trous",
+      305,
+      null
+     ],
+     "f0": 0.036,
+     "sigma": 0.45
+    },
+    "nylon": {
+     "mesuree": "fabric04",
+     "albedo": [
+      0.3354,
+      0.4761,
+      0.9463
+     ],
+     "sur": "tissu",
+     "couleurs": {
+      "gris": [
+       0.26,
+       0.265,
+       0.28
+      ]
+     },
+     "zoom": 0.8
+    },
+    "simili": {
+     "sur": "plastique",
+     "r": 0.32,
+     "couleurs": {
+      "orange": [
+       0.58,
+       0.17,
+       0.03
+      ],
+      "gris": [
+       0.26,
+       0.26,
+       0.27
+      ],
+      "clair": [
+       0.52,
+       0.52,
+       0.51
+      ]
+     },
+     "tuile": [
+      "simili",
+      306,
+      null
+     ],
+     "f0": 0.046
+    },
+    "sangle": {
+     "sur": "tissu",
+     "r": 0.75,
+     "couleurs": {
+      "orange": [
+       0.58,
+       0.17,
+       0.03
+      ]
+     },
+     "tuile": [
+      "cote_1x1",
+      307,
+      null
+     ],
+     "f0": 0.036,
+     "sigma": 0.45
+    },
+    "lacet": {
+     "sur": "tissu",
+     "r": 0.62,
+     "couleurs": {
+      "gris": [
+       0.26,
+       0.26,
+       0.27
+      ]
+     },
+     "tuile": [
+      "toile",
+      308,
+      null
+     ],
+     "f0": 0.036,
+     "sigma": 0.45,
+     "sheen": 0.08
+    },
+    "tpu": {
+     "sur": "plastique",
+     "r": 0.17,
+     "couleurs": {
+      "gris": [
+       0.26,
+       0.26,
+       0.27
+      ],
+      "clair": [
+       0.52,
+       0.52,
+       0.51
+      ]
+     },
+     "f0": 0.046
+    }
+   },
+   "pieges": [
+    "daim en trois couleurs",
+    "daim, filet, nylon et simili du même gris",
+    "simili et daim du même orange"
+   ],
+   "voisins": {
+    "daim / nylon": "duvet contre armure de 1,4 mm",
+    "daim / filet": "plein contre ajouré",
+    "daim / simili": "duvet contre enduit brillant",
+    "mousse / caoutchouc": "mat contre lobe large",
+    "nylon / tpu": "armure contre plastique très lisse",
+    "sangle / daim": "côtes contre duvet"
+   }
+  },
+  "c14": {
+   "mm_px": {
+    "a": 0.272,
+    "b": 0.232
+   },
+   "type": "running",
+   "etat": "neuve",
+   "teinte": "bleu nuit et blanc",
+   "modele": {
+    "uid": "b53b372ac9ed4eca937928bde35cf336",
+    "fichier": "objaverse/glb/b53b372ac9ed4eca937928bde35cf336.glb",
+    "titre": "Shoe Adidas 3D Free",
+    "auteur": "lucas peres",
+    "page": "https://sketchfab.com/3d-models/b53b372ac9ed4eca937928bde35cf336",
+    "licence": "CC-BY-4.0",
+    "etiquettes": "shoe shoes fashion-design3d fashion-style shoes3d adidas-sneakers adidas-shoes",
+    "sha256": "9d541e26898bbd53cf194b10560cda2326a278488d09ab3a3e53d91a00ea22fd"
+   },
+   "pieces": [
+    [
+     "*|Object_4",
+     "mousse/blanc"
+    ],
+    [
+     "*|Object_7",
+     "maille/nuit"
+    ],
+    [
+     "*|Object_8",
+     "film/blanc"
+    ],
+    [
+     "*|Object_10",
+     "doublure/nuit"
+    ],
+    [
+     "*|Object_12",
+     "elastique/nuit"
+    ],
+    [
+     "*|Object_9",
+     "doublure/nuit"
+    ],
+    [
+     "*|Object_14",
+     "coque/blanc"
+    ],
+    [
+     "*|Object_5",
+     "coque/nuit"
+    ],
+    [
+     "*|Object_16",
+     "sangle/nuit"
+    ]
+   ],
+   "matieres": {
+    "mousse": {
+     "sur": "mousse",
+     "r": 0.9,
+     "couleurs": {
+      "blanc": [
+       0.74,
+       0.74,
+       0.72
+      ]
+     },
+     "tuile": [
+      "mousse_eva",
+      311,
+      null
+     ],
+     "f0": 0.032,
+     "sigma": 0.55,
+     "sss_mm": 0.6
+    },
+    "maille": {
+     "sur": "tissu",
+     "r": 0.72,
+     "couleurs": {
+      "nuit": [
+       0.03,
+       0.04,
+       0.09
+      ]
+     },
+     "tuile": [
+      "knit_jacquard",
+      312,
+      null
+     ],
+     "f0": 0.036,
+     "sigma": 0.45
+    },
+    "film": {
+     "sur": "plastique",
+     "r": 0.22,
+     "couleurs": {
+      "blanc": [
+       0.7,
+       0.7,
+       0.69
+      ]
+     },
+     "f0": 0.046,
+     "etiquette": "tpu"
+    },
+    "coque": {
+     "sur": "plastique",
+     "r": 0.12,
+     "couleurs": {
+      "blanc": [
+       0.7,
+       0.7,
+       0.69
+      ],
+      "nuit": [
+       0.03,
+       0.04,
+       0.09
+      ]
+     },
+     "f0": 0.046,
+     "etiquette": "tpu"
+    },
+    "doublure": {
+     "mesuree": "axf0313",
+     "albedo": [
+      1.0,
+      1.0,
+      0.9999
+     ],
+     "sur": "tissu",
+     "couleurs": {
+      "nuit": [
+       0.034,
+       0.042,
+       0.085
+      ]
+     },
+     "zoom": 1.3
+    },
+    "elastique": {
+     "sur": "tissu",
+     "r": 0.78,
+     "couleurs": {
+      "nuit": [
+       0.026,
+       0.034,
+       0.08
+      ]
+     },
+     "tuile": [
+      "cote_2x2",
+      314,
+      null
+     ],
+     "f0": 0.036,
+     "sigma": 0.45
+    },
+    "sangle": {
+     "sur": "tissu",
+     "r": 0.66,
+     "couleurs": {
+      "nuit": [
+       0.03,
+       0.04,
+       0.09
+      ]
+     },
+     "tuile": [
+      "gros_grain",
+      313,
+      null
+     ],
+     "f0": 0.036,
+     "sigma": 0.45
+    }
+   },
+   "pieges": [
+    "maille, élastique, doublure, sangle et fenêtre du même bleu nuit",
+    "mousse, film et coque du même blanc",
+    "film et coque : un même TPU"
+   ],
+   "voisins": {
+    "maille / elastique": "tricot jacquard contre grosses côtes",
+    "maille / film": "tricot contre plastique lisse",
+    "mousse / coque": "mat translucide contre très brillant",
+    "maille / doublure": "gros tricot contre jersey fin"
+   }
+  },
+  "c15": {
+   "mm_px": {
+    "a": 0.242,
+    "b": 0.282
+   },
+   "type": "basket",
+   "etat": "usée",
+   "teinte": "noir et blanc cassé",
+   "modele": {
+    "fichier": "vinish/x/shoes/basketball-shoe.glb",
+    "titre": "Basketball Shoe",
+    "auteur": "vinish.dev",
+    "page": "https://vinish.dev/free-3d-models/shoes/",
+    "licence": "CC-BY-4.0",
+    "sha256": "2844aa4ca4ea701a5752cb3e9fa8fec999acfc19250f0a27d78c68bbc4cd51b0",
+    "monter": [
+     [
+      "Insole|*",
+      15.0
+     ]
+    ]
+   },
+   "pieces": [
+    [
+     "*|Right_Shoe*",
+     null
+    ],
+    [
+     "Lining|*",
+     "doublure/noir"
+    ],
+    [
+     "Insole|*",
+     "doublure/noir"
+    ],
+    [
+     "Leather_White|*",
+     "cuir/casse"
+    ],
+    [
+     "Leather_Black|*",
+     "verni/noir"
+    ],
+    [
+     "Leather_Red|*",
+     "daim/noir"
+    ],
+    [
+     "Cupsole|*",
+     "caoutchouc/casse"
+    ],
+    [
+     "Rubber_Red|*",
+     "caoutchouc/noir"
+    ],
+    [
+     "Red_Tread|*",
+     "caoutchouc/noir"
+    ],
+    [
+     "Lace_Red|*",
+     "lacet/noir"
+    ],
+    [
+     "*",
+     "fil/noir"
+    ]
+   ],
+   "matieres": {
+    "doublure": {
+     "mesuree": "axf0314",
+     "albedo": [
+      1.0,
+      0.9986,
+      1.0
+     ],
+     "sur": "tissu",
+     "couleurs": {
+      "noir": [
+       0.04,
+       0.04,
+       0.042
+      ]
+     },
+     "zoom": 1.2
+    },
+    "cuir": {
+     "mesuree": "leather04",
+     "albedo": [
+      0.4866,
+      0.3229,
+      0.2744
+     ],
+     "sur": "cuir",
+     "couleurs": {
+      "casse": [
+       0.58,
+       0.55,
+       0.47
+      ]
+     },
+     "angle": 25,
+     "patine": 0.12,
+     "etat": [
+      "eraflures",
+      321,
+      60.0,
+      0.9,
+      "bout"
+     ]
+    },
+    "verni": {
+     "sur": "cuir",
+     "r": 0.5,
+     "couleurs": {
+      "noir": [
+       0.022,
+       0.022,
+       0.024
+      ]
+     },
+     "tuile": [
+      "cuir_lisse",
+      322,
+      null
+     ],
+     "f0": 0.04,
+     "vernis": 1.0,
+     "vernis_r": 0.07
+    },
+    "daim": {
+     "sur": "cuir",
+     "r": 0.95,
+     "couleurs": {
+      "noir": [
+       0.036,
+       0.035,
+       0.037
+      ]
+     },
+     "tuile": [
+      "daim",
+      323,
+      null
+     ],
+     "f0": 0.028,
+     "sigma": 0.8,
+     "sheen": 0.45,
+     "sheen_r": 0.5,
+     "etat": [
+      "usure_moiree",
+      324,
+      45.0,
+      0.7,
+      "talon"
+     ]
+    },
+    "caoutchouc": {
+     "sur": "caoutchouc",
+     "r": 0.5,
+     "couleurs": {
+      "casse": [
+       0.56,
+       0.52,
+       0.43
+      ],
+      "noir": [
+       0.035,
+       0.035,
+       0.036
+      ]
+     },
+     "tuile": [
+      "soft_touch",
+      325,
+      null
+     ],
+     "f0": 0.04,
+     "sigma": 0.3,
+     "w2": 0.35,
+     "ratio2": 1.5,
+     "patine": 0.15,
+     "etat": [
+      "salete_incrustee",
+      326,
+      45.0,
+      0.8,
+      "bas"
+     ]
+    },
+    "lacet": {
+     "sur": "tissu",
+     "r": 0.62,
+     "couleurs": {
+      "noir": [
+       0.035,
+       0.035,
+       0.036
+      ]
+     },
+     "tuile": [
+      "galon_tresse",
+      327,
+      null
+     ],
+     "f0": 0.036,
+     "sigma": 0.45,
+     "sheen": 0.08
+    },
+    "fil": {
+     "sur": "tissu",
+     "r": 0.5,
+     "couleurs": {
+      "noir": [
+       0.1,
+       0.1,
+       0.1
+      ]
+     },
+     "f0": 0.04,
+     "incertain": true
+    }
+   },
+   "pieges": [
+    "verni, daim, caoutchouc, lacets et doublure noirs",
+    "caoutchouc en deux couleurs",
+    "cuir jauni et éraflé"
+   ],
+   "voisins": {
+    "cuir / verni": "cuir plissé satiné contre vernis à reflet très étroit",
+    "verni / daim": "miroir contre duvet",
+    "daim / caoutchouc": "duvet contre lobe large",
+    "cuir / caoutchouc": "plis contre surface moulée",
+    "verni / doublure": "vernis contre sergé"
+   }
+  },
+  "c16": {
+   "mm_px": {
+    "a": 0.291,
+    "b": 0.251
+   },
+   "type": "basket",
+   "etat": "neuve",
+   "teinte": "blanc sur blanc",
+   "modele": {
+    "uid": "e5bd0afceb2745619f4f2eabdcb73b1d",
+    "fichier": "objaverse/glb/e5bd0afceb2745619f4f2eabdcb73b1d.glb",
+    "titre": "Men or Women shoes. Sneakers",
+    "auteur": "bakhaCG",
+    "page": "https://sketchfab.com/3d-models/e5bd0afceb2745619f4f2eabdcb73b1d",
+    "licence": "CC-BY-4.0",
+    "etiquettes": "shoes boots sneakers blender man",
+    "sha256": "224125861b749efe0f116d821de277bca187454a6278b61b3b01589a47b62209",
+    "paire": 1
+   },
+   "pieces": [
+    [
+     "material_10|*",
+     null
+    ],
+    [
+     "Plane.004*",
+     null
+    ],
+    [
+     "material|*",
+     null
+    ],
+    [
+     "Material.001|*",
+     "doublure/blanc"
+    ],
+    [
+     "*Plane.014*",
+     "mousse/blanc"
+    ],
+    [
+     "*Plane.011*",
+     "daim/blanc"
+    ],
+    [
+     "*Plane.003*",
+     "daim/blanc"
+    ],
+    [
+     "*Plane.012*",
+     "sangle/blanc"
+    ],
+    [
+     "white_leather|*",
+     "cuir/blanc"
+    ],
+    [
+     "white_shoes|*",
+     "caoutchouc/blanc"
+    ],
+    [
+     "button_of_shoes|*",
+     "caoutchouc/blanc"
+    ],
+    [
+     "cheaker__bumb|*",
+     "caoutchouc/blanc"
+    ],
+    [
+     "METAL|*",
+     "acier/nu"
+    ],
+    [
+     "rope.001|*",
+     "fil/blanc"
+    ],
+    [
+     "rope|*",
+     "lacet/blanc"
+    ]
+   ],
+   "matieres": {
+    "cuir": {
+     "mesuree": "leather08",
+     "albedo": [
+      0.752,
+      0.5195,
+      0.4741
+     ],
+     "sur": "cuir",
+     "couleurs": {
+      "blanc": [
+       0.66,
+       0.66,
+       0.64
+      ]
+     },
+     "zoom": 0.8
+    },
+    "daim": {
+     "sur": "cuir",
+     "r": 0.95,
+     "couleurs": {
+      "blanc": [
+       0.64,
+       0.63,
+       0.6
+      ]
+     },
+     "tuile": [
+      "daim",
+      331,
+      null
+     ],
+     "f0": 0.028,
+     "sigma": 0.8,
+     "sheen": 0.45,
+     "sheen_r": 0.5
+    },
+    "doublure": {
+     "mesuree": "axf0325",
+     "albedo": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "sur": "tissu",
+     "couleurs": {
+      "blanc": [
+       0.66,
+       0.66,
+       0.65
+      ]
+     },
+     "zoom": 1.2
+    },
+    "mousse": {
+     "sur": "mousse",
+     "r": 0.9,
+     "couleurs": {
+      "blanc": [
+       0.66,
+       0.66,
+       0.64
+      ]
+     },
+     "tuile": [
+      "mousse_cellules",
+      332,
+      null
+     ],
+     "f0": 0.032,
+     "sigma": 0.55
+    },
+    "sangle": {
+     "sur": "tissu",
+     "r": 0.6,
+     "couleurs": {
+      "blanc": [
+       0.66,
+       0.66,
+       0.64
+      ]
+     },
+     "tuile": [
+      "gros_grain",
+      333,
+      null
+     ],
+     "f0": 0.036,
+     "sigma": 0.45
+    },
+    "caoutchouc": {
+     "sur": "caoutchouc",
+     "r": 0.46,
+     "couleurs": {
+      "blanc": [
+       0.66,
+       0.65,
+       0.61
+      ]
+     },
+     "tuile": [
+      "soft_touch",
+      334,
+      null
+     ],
+     "f0": 0.04,
+     "sigma": 0.3,
+     "w2": 0.35,
+     "ratio2": 1.5
+    },
+    "acier": {
+     "sur": "metal",
+     "r": 0.16,
+     "couleurs": {
+      "nu": [
+       0.56,
+       0.57,
+       0.58
+      ]
+     },
+     "metal": 1.0,
+     "w2": 0.3,
+     "ratio2": 2.2
+    },
+    "lacet": {
+     "sur": "tissu",
+     "r": 0.62,
+     "couleurs": {
+      "blanc": [
+       0.68,
+       0.68,
+       0.67
+      ]
+     },
+     "tuile": [
+      "galon_tresse",
+      335,
+      null
+     ],
+     "f0": 0.036,
+     "sigma": 0.45,
+     "sheen": 0.08
+    },
+    "fil": {
+     "sur": "tissu",
+     "r": 0.5,
+     "couleurs": {
+      "blanc": [
+       0.66,
+       0.66,
+       0.65
+      ]
+     },
+     "f0": 0.04,
+     "incertain": true
+    }
+   },
+   "pieges": [
+    "sept matières blanches"
+   ],
+   "voisins": {
+    "cuir / daim": "grain marqué et reflet moyen contre duvet",
+    "cuir / caoutchouc": "grain marqué contre surface moulée",
+    "doublure / mousse": "sergé contre cellules",
+    "cuir / doublure": "grain contre sergé",
+    "acier / daim": "métal contre duvet"
+   }
+  },
+  "c17": {
+   "mm_px": {
+    "a": 0.26,
+    "b": 0.22
+   },
+   "type": "ville",
+   "etat": "usée",
+   "teinte": "cognac et brun",
+   "modele": {
+    "fichier": "vinish/x/shoes/monk-strap-shoe.glb",
+    "titre": "Monk Strap Shoe",
+    "auteur": "vinish.dev",
+    "page": "https://vinish.dev/free-3d-models/shoes/",
+    "licence": "CC-BY-4.0",
+    "sha256": "6b9cbd4491f0ba4679d438a6f6c434ba96eff9d781a25b93d51e3534188cb4d6"
+   },
+   "pieces": [
+    [
+     "*|Right_Shoe*",
+     null
+    ],
+    [
+     "Calf_Tan|*",
+     "cuir/cognac"
+    ],
+    [
+     "Lining_Tan|*",
+     "doublure/cognac"
+    ],
+    [
+     "Welt|*",
+     "cuir_semelle/brun"
+    ],
+    [
+     "Sole_Leather|*",
+     "cuir_semelle/cognac"
+    ],
+    [
+     "Heel_Rubber|*",
+     "caoutchouc/brun"
+    ],
+    [
+     "Brass|*",
+     "laiton/nu"
+    ],
+    [
+     "*",
+     "fil/cognac"
+    ]
+   ],
+   "matieres": {
+    "cuir": {
+     "sur": "cuir",
+     "r": 0.33,
+     "couleurs": {
+      "cognac": [
+       0.32,
+       0.125,
+       0.04
+      ]
+     },
+     "tuile": [
+      "cuir_lisse",
+      341,
+      null
+     ],
+     "f0": 0.044,
+     "w2": 0.3,
+     "ratio2": 1.7,
+     "sigma": 0.1,
+     "patine": 0.2,
+     "etat": [
+      "plis_cuir",
+      342,
+      65.0,
+      1.0,
+      "pli"
+     ]
+    },
+    "doublure": {
+     "mesuree": "axf0364",
+     "albedo": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "sur": "tissu",
+     "couleurs": {
+      "cognac": [
+       0.32,
+       0.14,
+       0.055
+      ]
+     },
+     "zoom": 1.4
+    },
+    "cuir_semelle": {
+     "sur": "cuir",
+     "r": 0.56,
+     "couleurs": {
+      "brun": [
+       0.1,
+       0.055,
+       0.03
+      ],
+      "cognac": [
+       0.32,
+       0.17,
+       0.08
+      ]
+     },
+     "tuile": [
+      "cuir_grain_fin",
+      343,
+      30.0
+     ],
+     "f0": 0.042,
+     "sigma": 0.25,
+     "w2": 0.2,
+     "ratio2": 1.6,
+     "etat": [
+      "rayures_croisees",
+      344,
+      60.0,
+      0.9,
+      "partout"
+     ]
+    },
+    "caoutchouc": {
+     "sur": "caoutchouc",
+     "r": 0.55,
+     "couleurs": {
+      "brun": [
+       0.085,
+       0.05,
+       0.03
+      ]
+     },
+     "tuile": [
+      "picots_caoutchouc",
+      345,
+      null
+     ],
+     "f0": 0.04,
+     "sigma": 0.3,
+     "w2": 0.35,
+     "ratio2": 1.5
+    },
+    "laiton": {
+     "sur": "metal",
+     "r": 0.2,
+     "couleurs": {
+      "nu": [
+       0.86,
+       0.66,
+       0.33
+      ]
+     },
+     "metal": 1.0,
+     "w2": 0.3,
+     "ratio2": 2.2
+    },
+    "fil": {
+     "sur": "tissu",
+     "r": 0.5,
+     "couleurs": {
+      "cognac": [
+       0.4,
+       0.3,
+       0.2
+      ]
+     },
+     "f0": 0.04,
+     "incertain": true
+    }
+   },
+   "pieges": [
+    "tige, doublure et semelle cognac",
+    "cuir de semelle en deux couleurs",
+    "cuir plissé et patiné"
+   ],
+   "voisins": {
+    "cuir / cuir_semelle": "cuir ciré contre cuir brut mat",
+    "cuir / doublure": "cuir ciré contre jersey",
+    "cuir_semelle / caoutchouc": "lisse contre picots",
+    "laiton / cuir": "métal contre cuir"
+   }
+  },
+  "c18": {
+   "mm_px": {
+    "a": 0.23,
+    "b": 0.27
+   },
+   "type": "ville",
+   "etat": "portée",
+   "teinte": "bordeaux",
+   "modele": {
+    "fichier": "vinish/x/shoes/penny-loafer.glb",
+    "titre": "Penny Loafer",
+    "auteur": "vinish.dev",
+    "page": "https://vinish.dev/free-3d-models/shoes/",
+    "licence": "CC-BY-4.0",
+    "sha256": "2d2c7d76794fd2b15e222dac227357fafeb94f3ed8a87507b682c832e984a7c8"
+   },
+   "pieces": [
+    [
+     "*|Right_Shoe*",
+     null
+    ],
+    [
+     "Calf_Wine|*",
+     "cuir/bordeaux"
+    ],
+    [
+     "Thread_Dark|*",
+     "fil/bordeaux"
+    ],
+    [
+     "Lining_Tan|*",
+     "microfibre/bordeaux"
+    ],
+    [
+     "Welt_Black|*",
+     "cuir_semelle/noir"
+    ],
+    [
+     "Sole_Leather|*",
+     "cuir_semelle/noir"
+    ],
+    [
+     "Heel_Rubber|*",
+     "caoutchouc/noir"
+    ],
+    [
+     "*",
+     "fil/bordeaux"
+    ]
+   ],
+   "matieres": {
+    "cuir": {
+     "mesuree": "leather10",
+     "albedo": [
+      0.6713,
+      0.4122,
+      0.339
+     ],
+     "sur": "cuir",
+     "couleurs": {
+      "bordeaux": [
+       0.135,
+       0.018,
+       0.024
+      ]
+     },
+     "patine": 0.1
+    },
+    "microfibre": {
+     "sur": "cuir",
+     "r": 0.9,
+     "couleurs": {
+      "bordeaux": [
+       0.14,
+       0.03,
+       0.034
+      ]
+     },
+     "tuile": [
+      "nubuck",
+      351,
+      null
+     ],
+     "f0": 0.028,
+     "sigma": 0.8,
+     "sheen": 0.4,
+     "sheen_r": 0.5
+    },
+    "cuir_semelle": {
+     "sur": "cuir",
+     "r": 0.42,
+     "couleurs": {
+      "noir": [
+       0.038,
+       0.034,
+       0.032
+      ]
+     },
+     "tuile": [
+      "cuir_grain_fin",
+      352,
+      30.0
+     ],
+     "f0": 0.042,
+     "sigma": 0.25,
+     "w2": 0.2,
+     "ratio2": 1.6
+    },
+    "caoutchouc": {
+     "sur": "caoutchouc",
+     "r": 0.62,
+     "couleurs": {
+      "noir": [
+       0.036,
+       0.036,
+       0.036
+      ]
+     },
+     "tuile": [
+      "plastique_vdi",
+      353,
+      null
+     ],
+     "f0": 0.04,
+     "sigma": 0.3,
+     "w2": 0.35,
+     "ratio2": 1.5
+    },
+    "fil": {
+     "sur": "tissu",
+     "r": 0.5,
+     "couleurs": {
+      "bordeaux": [
+       0.12,
+       0.02,
+       0.02
+      ]
+     },
+     "f0": 0.04,
+     "incertain": true
+    }
+   },
+   "pieges": [
+    "cuir gaufré et microfibre du même bordeaux",
+    "semelle de cuir et talon de caoutchouc du même noir"
+   ],
+   "voisins": {
+    "cuir / microfibre": "écailles gaufrées satinées contre duvet court",
+    "cuir / cuir_semelle": "écailles contre surface lissée",
+    "cuir_semelle / caoutchouc": "reflet moyen contre reflet large et grain moulé"
+   }
+  },
+  "c19": {
+   "mm_px": {
+    "a": 0.279,
+    "b": 0.239
+   },
+   "type": "toile",
+   "etat": "usée",
+   "teinte": "noir délavé et blanc jauni",
+   "modele": {
+    "fichier": "vinish/x/shoes/slip-on-shoe.glb",
+    "titre": "Slip-On Shoe",
+    "auteur": "vinish.dev",
+    "page": "https://vinish.dev/free-3d-models/shoes/",
+    "licence": "CC-BY-4.0",
+    "sha256": "ee5e5745747ad60d0f585cbd2aad7ecf47b7722279e9e429a4be2adb8dd8b5b6",
+    "monter": [
+     [
+      "Insole|*",
+      14.0
+     ]
+    ]
+   },
+   "pieces": [
+    [
+     "*|Right_Shoe*",
+     null
+    ],
+    [
+     "Lining_White|*",
+     "doublure/noir"
+    ],
+    [
+     "Insole|*",
+     "mousse/noir"
+    ],
+    [
+     "Gum_Tread|*",
+     "caoutchouc/gomme"
+    ],
+    [
+     "Rubber_White|*",
+     "caoutchouc/jauni"
+    ],
+    [
+     "Canvas_Mustard|*",
+     "toile/noir"
+    ],
+    [
+     "Binding_Brown|*",
+     "sangle/noir"
+    ],
+    [
+     "Suede_Brown|*",
+     "daim/noir"
+    ],
+    [
+     "Elastic|*",
+     "elastique/noir"
+    ],
+    [
+     "*",
+     "fil/noir"
+    ]
+   ],
+   "matieres": {
+    "toile": {
+     "mesuree": "fabric04",
+     "albedo": [
+      0.3354,
+      0.4761,
+      0.9463
+     ],
+     "sur": "tissu",
+     "couleurs": {
+      "noir": [
+       0.045,
+       0.045,
+       0.05
+      ]
+     },
+     "zoom": 0.8,
+     "patine": 0.2,
+     "etat": [
+      "delavage",
+      361,
+      60.0,
+      1.0,
+      "taches"
+     ]
+    },
+    "daim": {
+     "sur": "cuir",
+     "r": 0.95,
+     "couleurs": {
+      "noir": [
+       0.042,
+       0.041,
+       0.043
+      ]
+     },
+     "tuile": [
+      "daim",
+      362,
+      null
+     ],
+     "f0": 0.028,
+     "sigma": 0.8,
+     "sheen": 0.45,
+     "sheen_r": 0.5,
+     "patine": 0.15,
+     "etat": [
+      "eraflures",
+      363,
+      50.0,
+      0.9,
+      "bout"
+     ]
+    },
+    "doublure": {
+     "mesuree": "axf0313",
+     "albedo": [
+      1.0,
+      1.0,
+      0.9999
+     ],
+     "sur": "tissu",
+     "couleurs": {
+      "noir": [
+       0.042,
+       0.042,
+       0.044
+      ]
+     },
+     "zoom": 1.3
+    },
+    "mousse": {
+     "sur": "mousse",
+     "r": 0.9,
+     "couleurs": {
+      "noir": [
+       0.045,
+       0.045,
+       0.046
+      ]
+     },
+     "tuile": [
+      "mousse_cellules",
+      364,
+      null
+     ],
+     "f0": 0.032,
+     "sigma": 0.55
+    },
+    "caoutchouc": {
+     "sur": "caoutchouc",
+     "r": 0.46,
+     "couleurs": {
+      "jauni": [
+       0.56,
+       0.48,
+       0.31
+      ],
+      "gomme": [
+       0.36,
+       0.21,
+       0.1
+      ]
+     },
+     "tuile": [
+      "soft_touch",
+      365,
+      null
+     ],
+     "f0": 0.04,
+     "sigma": 0.3,
+     "w2": 0.35,
+     "ratio2": 1.5,
+     "patine": 0.2,
+     "etat": [
+      "salete_incrustee",
+      366,
+      45.0,
+      1.0,
+      "bas"
+     ]
+    },
+    "sangle": {
+     "sur": "tissu",
+     "r": 0.68,
+     "couleurs": {
+      "noir": [
+       0.042,
+       0.042,
+       0.044
+      ]
+     },
+     "tuile": [
+      "gros_grain",
+      367,
+      null
+     ],
+     "f0": 0.036,
+     "sigma": 0.45
+    },
+    "elastique": {
+     "sur": "tissu",
+     "r": 0.75,
+     "couleurs": {
+      "noir": [
+       0.042,
+       0.042,
+       0.044
+      ]
+     },
+     "tuile": [
+      "cote_2x2",
+      368,
+      null
+     ],
+     "f0": 0.036,
+     "sigma": 0.45
+    },
+    "fil": {
+     "sur": "tissu",
+     "r": 0.5,
+     "couleurs": {
+      "noir": [
+       0.05,
+       0.05,
+       0.05
+      ]
+     },
+     "f0": 0.04,
+     "incertain": true
+    }
+   },
+   "pieges": [
+    "toile, daim, doublure, galon et élastique noirs",
+    "caoutchouc jauni en deux couleurs",
+    "toile délavée"
+   ],
+   "voisins": {
+    "toile / daim": "armure de 1,4 mm contre duvet",
+    "toile / elastique": "armure contre côtes",
+    "daim / caoutchouc": "duvet contre lobe large",
+    "sangle / doublure": "gros grain contre jersey",
+    "mousse / doublure": "cellules contre jersey"
+   }
+  },
+  "c20": {
+   "mm_px": {
+    "a": 0.249,
+    "b": 0.289
+   },
+   "type": "bottine",
+   "etat": "portée",
+   "teinte": "sable sur sable",
+   "modele": {
+    "uid": "6583f6bba54f4311a1956ab0086d32ec",
+    "fichier": "objaverse/glb/6583f6bba54f4311a1956ab0086d32ec.glb",
+    "titre": "FA'21-BWM0025-COYOTE BOOTIE",
+    "auteur": "oscarlogex",
+    "page": "https://sketchfab.com/3d-models/6583f6bba54f4311a1956ab0086d32ec",
+    "licence": "CC-BY-4.0",
+    "etiquettes": "",
+    "sha256": "695d0416646837c054ff06dfec35bcaf4ff88f9a4fe5b22889ea2d9f360da5eb"
+   },
+   "pieces": [
+    [
+     "*|Object_12",
+     "caoutchouc/creme"
+    ],
+    [
+     "*|Object_11",
+     "caoutchouc/creme"
+    ],
+    [
+     "*|Object_10",
+     "caoutchouc/creme"
+    ],
+    [
+     "*|Object_3",
+     "daim/sable"
+    ],
+    [
+     "*|Object_4",
+     "cuir/sable"
+    ],
+    [
+     "*|Object_2",
+     "maille/sable"
+    ],
+    [
+     "*|Object_13",
+     "cuir_semelle/fauve"
+    ],
+    [
+     "*|Object_7",
+     "maille/sable"
+    ],
+    [
+     "*|Object_15",
+     "cuir/fauve"
+    ],
+    [
+     "*|Object_14",
+     "laiton/nu"
+    ],
+    [
+     "*|Object_6",
+     "maille/sable"
+    ],
+    [
+     "*|Object_5",
+     "laiton/nu"
+    ],
+    [
+     "*|Object_8",
+     "maille/sable"
+    ],
+    [
+     "*",
+     "fil/sable"
+    ]
+   ],
+   "matieres": {
+    "caoutchouc": {
+     "sur": "caoutchouc",
+     "r": 0.48,
+     "couleurs": {
+      "creme": [
+       0.55,
+       0.47,
+       0.34
+      ]
+     },
+     "tuile": [
+      "soft_touch",
+      371,
+      null
+     ],
+     "f0": 0.04,
+     "sigma": 0.3,
+     "w2": 0.35,
+     "ratio2": 1.5,
+     "etat": [
+      "poussiere",
+      372,
+      60.0,
+      0.8,
+      "bas"
+     ]
+    },
+    "daim": {
+     "sur": "cuir",
+     "r": 0.95,
+     "couleurs": {
+      "sable": [
+       0.4,
+       0.27,
+       0.15
+      ]
+     },
+     "tuile": [
+      "daim",
+      373,
+      null
+     ],
+     "f0": 0.028,
+     "sigma": 0.8,
+     "sheen": 0.45,
+     "sheen_r": 0.5,
+     "patine": 0.12
+    },
+    "cuir": {
+     "mesuree": "leather04",
+     "albedo": [
+      0.4866,
+      0.3229,
+      0.2744
+     ],
+     "sur": "cuir",
+     "couleurs": {
+      "sable": [
+       0.4,
+       0.27,
+       0.15
+      ],
+      "fauve": [
+       0.24,
+       0.1,
+       0.04
+      ]
+     },
+     "zoom": 1.0
+    },
+    "maille": {
+     "mesuree": "fabric06",
+     "albedo": [
+      0.3743,
+      0.2695,
+      0.1861
+     ],
+     "sur": "tissu",
+     "couleurs": {
+      "sable": [
+       0.4,
+       0.28,
+       0.17
+      ]
+     },
+     "zoom": 0.7,
+     "angle": 90
+    },
+    "cuir_semelle": {
+     "sur": "cuir",
+     "r": 0.5,
+     "couleurs": {
+      "fauve": [
+       0.24,
+       0.11,
+       0.05
+      ]
+     },
+     "tuile": [
+      "cuir_grain_fin",
+      374,
+      30.0
+     ],
+     "f0": 0.042,
+     "sigma": 0.25,
+     "w2": 0.2,
+     "ratio2": 1.6
+    },
+    "laiton": {
+     "sur": "metal",
+     "r": 0.26,
+     "couleurs": {
+      "nu": [
+       0.86,
+       0.66,
+       0.33
+      ]
+     },
+     "tuile": [
+      "brosse_droit",
+      375,
+      30.0
+     ],
+     "metal": 1.0,
+     "w2": 0.3,
+     "ratio2": 2.2,
+     "aniso": 0.4
+    },
+    "fil": {
+     "sur": "tissu",
+     "r": 0.5,
+     "couleurs": {
+      "sable": [
+       0.5,
+       0.4,
+       0.3
+      ]
+     },
+     "f0": 0.04,
+     "incertain": true
+    }
+   },
+   "pieges": [
+    "daim, cuir et maille du même sable",
+    "cuir en deux couleurs",
+    "bride et trépointe du même fauve"
+   ],
+   "voisins": {
+    "daim / cuir": "duvet contre cuir plissé satiné",
+    "daim / maille": "duvet contre grosses côtes tricotées",
+    "cuir / maille": "cuir contre tricot",
+    "cuir_semelle / caoutchouc": "tranche à reflet moyen contre lobe large",
+    "laiton / cuir": "métal contre cuir"
+   }
+  },
+  "c21": {
+   "mm_px": {
+    "a": 0.3,
+    "b": 0.3
+   },
+   "type": "talon",
+   "etat": "portée",
+   "teinte": "prune",
+   "modele": {
+    "uid": "d1ec5265c68a44a1916ab9f73e77ebdc",
+    "fichier": "objaverse/glb/d1ec5265c68a44a1916ab9f73e77ebdc.glb",
+    "titre": "Female Boots",
+    "auteur": "Hamza Khaloui",
+    "page": "https://sketchfab.com/3d-models/d1ec5265c68a44a1916ab9f73e77ebdc",
+    "licence": "CC-BY-4.0",
+    "etiquettes": "cloth boots lether female",
+    "sha256": "a8e64753eeea1b89264c79324a6ac524b5bbf0a2fc90f24266375cfac6a3164a",
+    "paire": -1,
+    "longueur": 225.0
+   },
+   "pieces": [
+    [
+     "Boots_Leather|*",
+     "cuir/prune"
+    ],
+    [
+     "Boots_Fabric|*",
+     "velours/prune"
+    ],
+    [
+     "Boots_Plastic|*",
+     "laque/prune"
+    ],
+    [
+     "Parts_Metal|*",
+     "or/nu"
+    ]
+   ],
+   "matieres": {
+    "cuir": {
+     "sur": "cuir",
+     "r": 0.3,
+     "couleurs": {
+      "prune": [
+       0.095,
+       0.02,
+       0.06
+      ]
+     },
+     "tuile": [
+      "cuir_grain_gros",
+      381,
+      null
+     ],
+     "f0": 0.044,
+     "w2": 0.3,
+     "ratio2": 1.7,
+     "sigma": 0.1,
+     "etat": [
+      "plis_cuir",
+      382,
+      80.0,
+      0.8,
+      "pli"
+     ]
+    },
+    "velours": {
+     "mesuree": "fabric10",
+     "albedo": [
+      0.5704,
+      0.4718,
+      0.2176
+     ],
+     "sur": "tissu",
+     "couleurs": {
+      "prune": [
+       0.1,
+       0.022,
+       0.064
+      ]
+     },
+     "zoom": 0.8
+    },
+    "laque": {
+     "sur": "plastique",
+     "r": 0.1,
+     "couleurs": {
+      "prune": [
+       0.09,
+       0.018,
+       0.056
+      ]
+     },
+     "f0": 0.046
+    },
+    "or": {
+     "sur": "metal",
+     "r": 0.15,
+     "couleurs": {
+      "nu": [
+       0.95,
+       0.74,
+       0.35
+      ]
+     },
+     "metal": 1.0,
+     "w2": 0.3,
+     "ratio2": 2.2
+    }
+   },
+   "pieges": [
+    "cuir, velours et talon laqué du même prune"
+   ],
+   "voisins": {
+    "cuir / velours": "grain et reflet moyen contre poil couché",
+    "cuir / laque": "grain contre surface polie",
+    "velours / laque": "poil contre surface polie",
+    "or / cuir": "métal contre cuir"
+   }
+  },
+  "c22": {
+   "mm_px": {
+    "a": 0.268,
+    "b": 0.228
+   },
+   "type": "talon",
+   "etat": "neuve",
+   "teinte": "ivoire et bois",
+   "modele": {
+    "uid": "7e159e38054842cdbafea72d3f842112",
+    "fichier": "objaverse/glb/7e159e38054842cdbafea72d3f842112.glb",
+    "titre": "Boot",
+    "auteur": "Nyilonelycompany",
+    "page": "https://sketchfab.com/3d-models/7e159e38054842cdbafea72d3f842112",
+    "licence": "CC-BY-4.0",
+    "etiquettes": "",
+    "sha256": "423e563191321bf94af1813017d43c89da927c0e9175b34015d0bdb6dccc7043",
+    "paire": -1,
+    "longueur": 235.0
+   },
+   "pieces": [
+    [
+     "*|Object_13",
+     "satin/ivoire"
+    ],
+    [
+     "*|Object_15",
+     "satin/ivoire"
+    ],
+    [
+     "*|Object_7",
+     "cuir_semelle/ivoire"
+    ],
+    [
+     "*|Object_5",
+     "cuir_semelle/ivoire"
+    ],
+    [
+     "*|Object_9",
+     "daim/ivoire"
+    ],
+    [
+     "*|Object_11",
+     "daim/ivoire"
+    ],
+    [
+     "*|Object_17",
+     "bois/clair"
+    ],
+    [
+     "*|Object_19",
+     "bois/clair"
+    ]
+   ],
+   "matieres": {
+    "satin": {
+     "mesuree": "axf0370",
+     "albedo": [
+      1.0,
+      1.0,
+      1.0003
+     ],
+     "sur": "tissu",
+     "couleurs": {
+      "ivoire": [
+       0.62,
+       0.55,
+       0.42
+      ]
+     },
+     "zoom": 1.0
+    },
+    "cuir_semelle": {
+     "sur": "cuir",
+     "r": 0.36,
+     "couleurs": {
+      "ivoire": [
+       0.6,
+       0.52,
+       0.39
+      ]
+     },
+     "tuile": [
+      "cuir_grain_fin",
+      391,
+      30.0
+     ],
+     "f0": 0.042,
+     "sigma": 0.25,
+     "w2": 0.2,
+     "ratio2": 1.6
+    },
+    "daim": {
+     "sur": "cuir",
+     "r": 0.95,
+     "couleurs": {
+      "ivoire": [
+       0.6,
+       0.53,
+       0.41
+      ]
+     },
+     "tuile": [
+      "nubuck",
+      392,
+      null
+     ],
+     "f0": 0.028,
+     "sigma": 0.8,
+     "sheen": 0.45,
+     "sheen_r": 0.5
+    },
+    "bois": {
+     "sur": "bois",
+     "r": 0.5,
+     "couleurs": {
+      "clair": [
+       0.5,
+       0.36,
+       0.21
+      ]
+     },
+     "tuile": [
+      "bois_pores",
+      393,
+      null
+     ],
+     "f0": 0.044,
+     "sigma": 0.2,
+     "vernis": 0.8,
+     "vernis_r": 0.12
+    }
+   },
+   "pieges": [
+    "satin, nubuck et semelle du même ivoire"
+   ],
+   "voisins": {
+    "satin / daim": "fils brillants contre duvet",
+    "satin / cuir_semelle": "fils brillants contre cuir lissé",
+    "satin / bois": "tissu contre bois verni",
+    "cuir_semelle / bois": "cuir contre vernis"
+   }
+  },
+  "c23": {
+   "mm_px": {
+    "a": 0.237,
+    "b": 0.277
+   },
+   "type": "tong",
+   "etat": "usée",
+   "teinte": "noir et vert",
+   "modele": {
+    "fichier": "vinish/x/shoes/flip-flops.glb",
+    "titre": "Flip-Flops",
+    "auteur": "vinish.dev",
+    "page": "https://vinish.dev/free-3d-models/shoes/",
+    "licence": "CC-BY-4.0",
+    "sha256": "42e48a6c76753ce679556c0fd0d7af5936fdc72c6b69a8d0b849ddaebd6371cd"
+   },
+   "pieces": [
+    [
+     "*|Right_Shoe*",
+     null
+    ],
+    [
+     "Flip_Blue|*",
+     "tissu/noir"
+    ],
+    [
+     "Flip_White|*",
+     "mousse/vert"
+    ],
+    [
+     "Flip_Navy|*",
+     "caoutchouc/noir"
+    ],
+    [
+     "Flip_Strap|*",
+     "tpu/noir"
+    ]
+   ],
+   "matieres": {
+    "tissu": {
+     "mesuree": "axf0375",
+     "albedo": [
+      1.0016,
+      1.0,
+      1.0
+     ],
+     "sur": "tissu",
+     "couleurs": {
+      "noir": [
+       0.045,
+       0.048,
+       0.045
+      ]
+     },
+     "zoom": 1.3,
+     "etat": [
+      "usure_moiree",
+      401,
+      50.0,
+      0.8,
+      "taches"
+     ]
+    },
+    "mousse": {
+     "sur": "mousse",
+     "r": 0.86,
+     "couleurs": {
+      "vert": [
+       0.1,
+       0.26,
+       0.09
+      ]
+     },
+     "tuile": [
+      "mousse_eva",
+      402,
+      null
+     ],
+     "f0": 0.032,
+     "sigma": 0.55,
+     "patine": 0.12
+    },
+    "caoutchouc": {
+     "sur": "caoutchouc",
+     "r": 0.5,
+     "couleurs": {
+      "noir": [
+       0.042,
+       0.042,
+       0.042
+      ]
+     },
+     "tuile": [
+      "gaufre",
+      403,
+      null
+     ],
+     "f0": 0.04,
+     "sigma": 0.3,
+     "w2": 0.35,
+     "ratio2": 1.5
+    },
+    "tpu": {
+     "sur": "plastique",
+     "r": 0.25,
+     "couleurs": {
+      "noir": [
+       0.036,
+       0.036,
+       0.037
+      ]
+     },
+     "f0": 0.046
+    }
+   },
+   "pieges": [
+    "première, semelle et bride du même noir"
+   ],
+   "voisins": {
+    "tissu / mousse": "tissu à points brillants contre mousse mate",
+    "mousse / caoutchouc": "mat contre lobe large",
+    "tissu / tpu": "tissu contre plastique lisse et brillant"
+   }
+  },
+  "c24": {
+   "mm_px": {
+    "a": 0.287,
+    "b": 0.247
+   },
+   "type": "botte",
+   "etat": "usée",
+   "teinte": "vert bouteille et beige",
+   "modele": {
+    "uid": "910ff6828ff74315b67f33670a6216d2",
+    "fichier": "objaverse/glb/910ff6828ff74315b67f33670a6216d2.glb",
+    "titre": "Child's wellington boot (waterproof rubber boot)",
+    "auteur": "contraryk",
+    "page": "https://sketchfab.com/3d-models/910ff6828ff74315b67f33670a6216d2",
+    "licence": "CC-BY-4.0",
+    "etiquettes": "kids shoes footwear quads clothing quads-only",
+    "sha256": "cc2c655859564dbcb926040fbce9bafcb847735acaaedbc2e054330b94af39d4",
+    "longueur": 215.0
+   },
+   "pieces": [
+    [
+     "*|boot_outer_0",
+     "caoutchouc_verni/vert"
+    ],
+    [
+     "*|boot_sole_0",
+     "caoutchouc/beige"
+    ],
+    [
+     "*|boot_insole_0",
+     "feutre/vert"
+    ],
+    [
+     "*|top.001*",
+     "sangle/beige"
+    ],
+    [
+     "*|rim.001*",
+     "caoutchouc/beige"
+    ],
+    [
+     "*|finger hook.001*",
+     "sangle/beige"
+    ],
+    [
+     "*",
+     null
+    ]
+   ],
+   "matieres": {
+    "caoutchouc_verni": {
+     "sur": "caoutchouc",
+     "r": 0.2,
+     "couleurs": {
+      "vert": [
+       0.018,
+       0.075,
+       0.04
+      ]
+     },
+     "tuile": [
+      "peau_orange",
+      411,
+      null
+     ],
+     "f0": 0.045,
+     "w2": 0.25,
+     "ratio2": 2.0,
+     "etat": [
+      "salete_incrustee",
+      412,
+      55.0,
+      0.8,
+      "bas"
+     ]
+    },
+    "caoutchouc": {
+     "sur": "caoutchouc",
+     "r": 0.6,
+     "couleurs": {
+      "beige": [
+       0.44,
+       0.35,
+       0.22
+      ]
+     },
+     "tuile": [
+      "plastique_vdi",
+      413,
+      null
+     ],
+     "f0": 0.04,
+     "sigma": 0.3,
+     "w2": 0.35,
+     "ratio2": 1.5,
+     "etat": [
+      "salete_incrustee",
+      414,
+      45.0,
+      1.0,
+      "bas"
+     ]
+    },
+    "feutre": {
+     "sur": "tissu",
+     "r": 0.92,
+     "couleurs": {
+      "vert": [
+       0.02,
+       0.07,
+       0.04
+      ]
+     },
+     "tuile": [
+      "feutre",
+      415,
+      null
+     ],
+     "f0": 0.036,
+     "sigma": 0.45,
+     "sheen": 0.5,
+     "sheen_r": 0.5
+    },
+    "sangle": {
+     "sur": "tissu",
+     "r": 0.62,
+     "couleurs": {
+      "beige": [
+       0.44,
+       0.35,
+       0.22
+      ]
+     },
+     "tuile": [
+      "sangle",
+      416,
+      null
+     ],
+     "f0": 0.036,
+     "sigma": 0.45
+    }
+   },
+   "pieges": [
+    "caoutchouc laqué et feutre du même vert",
+    "semelle et galon du même beige"
+   ],
+   "voisins": {
+    "caoutchouc_verni / caoutchouc": "laque brillante contre gomme mate, limite nette moulée",
+    "caoutchouc_verni / sangle": "laque contre sangle tissée",
+    "caoutchouc_verni / feutre": "laque contre feutre"
+   }
+  }
+ }
+}
