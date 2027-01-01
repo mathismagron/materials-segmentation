@@ -30,7 +30,7 @@ if __name__ == "__main__":
     p.add_argument("--essais", type=int, default=6)
     p.add_argument("--sauf", default="straw_hat")
     p.add_argument("--faces", type=Path, help="avis visuels que lit ce réseau (`labo.yeux`)")
-    p.add_argument("--sans", type=lambda x: x.split(","), default=[], help="face, jet : lit sans cette porte (E232). couleur : tout l'objet à la même couleur de base (E241)")
+    p.add_argument("--sans", type=lambda x: x.split(","), default=[], help="face, jet : lit sans cette porte (E232). couleur : tout l'objet à la même couleur de base (E241). plus : sans les mesures de reflet en plus. forme : sans cavité, normale ni position (E252)")
     p.add_argument("--echelle", type=float, default=1.0, help="multiplie les descriptions visuelles que lit le réseau (E237)")
     p.add_argument("--vues", type=int, default=0, help="les premières vues seulement")
     a = p.parse_args()
@@ -54,6 +54,12 @@ if __name__ == "__main__":
             cs[0].jet = None
         if "face" in a.sans:
             cs[0].face = torch.zeros_like(cs[0].face)
+        if "plus" in a.sans and cs[0].plus is not None:
+            cs[0].plus = torch.zeros_like(cs[0].plus)  # valeurs et confiances nulles : rien n'a été mesuré
+        if "forme" in a.sans:
+            from labo.multi import aveugler
+
+            cs[0] = aveugler(cs[0])
         if a.echelle != 1:
             cs[0].face[:32] *= a.echelle
         if not getattr(reseau, "plus", None):
