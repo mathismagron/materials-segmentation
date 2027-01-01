@@ -531,25 +531,31 @@ def officielle(objet, dossier):
 
 
 def nom_de(a, niveau):
-    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}{f'_plus{a.plus[1]:g}' if a.plus else ''}{'_pic' if a.pic else ''}{'_lisse' if a.lisse else ''}{'_serre' if a.serre else ''}{'_identique' if a.identique[0] else ''}{f'_doute{a.doute:g}' if a.doute != 1 else ''}{'_miroir' if a.miroir else ''}{f'_mates{a.mates:g}' if a.mates else ''}{'_accord' if a.autre else ''}".replace("|", "_") + (f"@{dire_niveau(niveau)}" if niveau else "")
+    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}{f'_plus{a.plus[1]:g}' if a.plus else ''}{'_pic' if a.pic else ''}{'_lisse' if a.lisse else ''}{'_serre' if a.serre else ''}{'_identique' if a.identique[0] else ''}{f'_doute{a.doute:g}' if a.doute != 1 else ''}{f'_vlm{a.vlm[1]:g}' if a.vlm else ''}{'_miroir' if a.miroir else ''}{f'_mates{a.mates:g}' if a.mates else ''}{'_accord' if a.autre else ''}".replace("|", "_") + (f"@{dire_niveau(niveau)}" if niveau else "")
 
 
 def faire_un(objet, a):
     M, memo, L = mesurer(objet, a), {}, []
+    brut = M
     assert a.trame or not a.mates, "--mates va avec --trame"
     M = avec_doute(M, a.doute)
     M = avec_trame(M, *a.trame, miroir=a.miroir, mates=a.mates) if a.trame else M
     M = avec_identique(avec_serre(avec_lisse(avec_pic(avec_plus(M, *a.plus) if a.plus else M, a.pic), a.lisse), a.serre), *a.identique)
+    nos = M  # le niveau ne dépend que de nos avis : celui du grand modèle a déjà son zéro
+    if a.vlm:
+        from labo import vlm
+
+        M = vlm.avec_avis(M, brut, a.vlm[2], a.vlm[0], a.vlm[1], a.trame[0] if a.trame else None)
     for x in a.niveaux:
         carte = a.sortie / nom_de(a, x)
-        x = niveau_relatif(M, *x) if isinstance(x, tuple) else x
+        x = niveau_relatif(nos, *x) if isinstance(x, tuple) else x
         g = reunir(M, x, 0 if a.sans_decor else a.seuil, memo=memo, contact=a.contact)
         if a.autre:
             g, faites = reconcilier(M, g, groupes_de_carte(Path(str(a.autre).replace("{objet}", objet)) / objet / "3d" / f"{objet}_surface.npz", M["P"]))
             if faites:
                 print(f"{objet} : réunis d'après l'autre chaîne, cotes " + ", ".join(f"{c:+.2f}" for c, _, _ in faites), flush=True)
         L.append(ecrire(M, g, x, carte / objet / "3d"))
-        (carte / "reunion.json").write_text(json.dumps({"essai": a.essai, "niveau": x, "seuil": 0 if a.sans_decor else a.seuil, "contact": a.contact, "trame": [str(a.trame[0]), a.trame[1]] if a.trame else None, "plus": [str(a.plus[0]), a.plus[1]] if a.plus else None, "pic": str(a.pic) if a.pic else None, "lisse": str(a.lisse) if a.lisse else None, "serre": a.serre, "identique": list(a.identique), "doute": a.doute}), encoding="utf-8")
+        (carte / "reunion.json").write_text(json.dumps({"essai": a.essai, "niveau": x, "seuil": 0 if a.sans_decor else a.seuil, "contact": a.contact, "trame": [str(a.trame[0]), a.trame[1]] if a.trame else None, "plus": [str(a.plus[0]), a.plus[1]] if a.plus else None, "pic": str(a.pic) if a.pic else None, "lisse": str(a.lisse) if a.lisse else None, "serre": a.serre, "identique": list(a.identique), "doute": a.doute, "vlm": [str(a.vlm[0]), a.vlm[1]] if a.vlm else None}), encoding="utf-8")
     return objet, len(M["n"]), L
 
 
@@ -712,6 +718,7 @@ def principal(argv=None):
             q.add_argument("--serre", type=float, nargs="?", const=SERRE, default=0, help="l'épreuve du décor se tente aussi sous la borne de cote, si les reflets sont les mêmes à si peu près (E198)")
             q.add_argument("--identique", type=lambda t: tuple(map(float, t.split(":"))), default=(0, 0), help="écart de teinte et écart de reflet sous lesquels deux groupes de cote positive se réunissent quel que soit le niveau (E248)")
             q.add_argument("--doute", type=float, default=1, help="part du réseau physique entre deux pièces dont l'une brille, le reste va à l'avis visuel (E251). 1 : partout pareil")
+            q.add_argument("--vlm", type=lambda t: (lambda d, w, p: (Path(d), float(w), [Path(x) for x in p.split(",")]))(*t.rsplit(":", 2)), help="<réponses>:<poids>:<planches,...> : l'avis plafonné d'un grand modèle de vision et langage (labo.vlm, E255)")
             q.add_argument("--sans_decor", action="store_true")
             q.add_argument("--autre", help="cartes d'une autre chaîne (`<dossier>/<objet>/3d`, `{objet}` permis) : les groupes qu'elle réunit se réunissent si leur cote est positive (E162)")
             q.add_argument("--mates", type=float, default=0, help="preuve de plus demandée entre deux pièces mates (E171)")

@@ -11,7 +11,7 @@
 #   REGLES    règle du découpage en pièces, dans $W.   TRAME="trame:1" : têtes de trame et leur poids, dans $W
 #   NIVEAU, CONTACT   de labo.reunir.   BORDS="t13:0.23 M1:0.55 L1:0.11 ..." : avis de la reprise des bords
 #   SERRE=0.10 épreuve du décor tentée aussi sous la borne de cote, si les reflets sont les mêmes à si peu près (E198).   PIC=1 veto de la couleur du miroir entre métaux (E201).   LISSE=1 veto de la rugosité entre groupes non métalliques, lue par LINO-UniPS (E205, code et poids sous $LINO).   SOMBRE="z" : avis de TETES relus au canal le plus sombre, pour les couples que la teinture peut expliquer (E200)
-#   VLM=qwen   un grand modèle de vision et langage, servi à VLM_SERVEUR (http://localhost:8011/v1), dit quelles pièces sont de la même matière et remplace la réunion par la cote (labo.vlm, E255). VLM_TIRAGES=3. Demande TRAME. Des réponses déjà rangées dans <version>/vlm/<VLM>/t<k>.json ne se redemandent pas
+#   VLM=qwen   un grand modèle de vision et langage, servi à VLM_SERVEUR (http://localhost:8011/v1), dit quelles pièces sont de la même matière. Son avis, plafonné, s'ajoute au nôtre (labo.vlm, E255). VLM_TIRAGES=3, VLM_POIDS=2. Demande TRAME. Des réponses déjà rangées dans <version>/vlm/<VLM>/t<k>.json ne se redemandent pas
 #   Une version plus simple ne donne que ce dont elle a besoin, le reste se saute. Exemples : labo/reel/chaine_t13.env, labo/reel/chaine_un_avis.env
 #   POIDS="D1:1" ZERO=0   poids des avis écrits ici, au lieu d'un fichier REGLAGES
 #   PIECES_DE=p9zq   les pièces d'une autre version, lue avant avec GARDER=pieces. Son nom entier s'écrit avec ses règles de lampes (`p9zq_l60m12`)
@@ -130,8 +130,8 @@ if [ -n "${VLM:-}" ]; then  # un grand modèle de vision et langage réunit les 
   m="$C/${NOM}_$o/mesures/$ESSAI/$o.pt"; L=(); for k in $(seq 0 $((${VLM_TIRAGES:-3} - 1))); do L+=($X/vlm/t$k)
     etape planches$k "$X/vlm/t$k/consigne.txt" 1 $P -W ignore -m labo.vlm planches "$m" $T $X/vlm/t$k --trame $Z --tirage $k; done
   etape reponses "$X/vlm/$VLM/t*.json" ${VLM_TIRAGES:-3} $P -m labo.vlm demander "${L[@]}" --sortie $X/vlm/$VLM --modele $VLM --serveur ${VLM_SERVEUR:-http://localhost:8011/v1}
-  e+=_vlm; rm -rf "$C/${NOM}_$o/$e/$o" "$C/${NOM}_${o}_b/$e/$o"
-  etape decider "$C/${NOM}_$o/$e/$o/3d/${o}_*_v8.npz" $V $P -W ignore -m labo.vlm decider "$m" "$C/${NOM}_$o/$e" --planches "${L[@]}" --reponses $X/vlm/$VLM --trame $Z
+  n=$e; e=${e/_doute$DOUTE/_doute${DOUTE}_vlm${VLM_POIDS:-2}}; [ $n != $e ] || refuser "VLM demande DOUTE"; rm -rf "$C/${NOM}_$o/$e/$o" "$C/${NOM}_${o}_b/$e/$o"
+  etape reunirV "$C/${NOM}_$o/$e/$o/3d/${o}_*_v8.npz" $V reunir $C/${NOM}_$o --tetes "${A[@]}" "${PLUS[@]}" --vlm "$X/vlm/$VLM:${VLM_POIDS:-2}:$(IFS=,; echo "${L[*]}")"
 fi
 f=b
 fi

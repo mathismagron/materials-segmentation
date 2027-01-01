@@ -6,8 +6,8 @@
         `--sans_matiere` : un témoin. La forme ombrée en gris et les numéros, aucune photo. Un modèle qui répond aussi bien ainsi récite le type d'objet.
     python -m labo.vlm demander <planches...> --sortie <dossier> [--serveur http://localhost:8011/v1] [--modele qwen]
         Pose la consigne de chaque dossier à un modèle servi par vLLM, ou par tout serveur qui parle comme lui. Une réponse où un numéro manque est redemandée.
-    python -m labo.vlm decider <mesures.pt> <carte> --planches <dossiers> --reponses <dossier> --trame <dossier>
-        Réunit les groupes prudents d'après la moyenne des tirages, et écrit la carte comme `labo.reunir`. Les pièces trop petites pour être montrées suivent la cote de nos avis.
+    python -m labo.vlm couples <planches...> --sortie <dossier> : une question par couple de pièces, sur des fiches agrandies (`planches --fiche 448`), sans réflexion. La cote se lit dans la probabilité du mot Yes.
+    `labo.reunir faire --vlm <dossier des réponses>:<poids>:<planches,...>` ajoute ensuite cet avis au nôtre.
 
 Pourquoi : nos pièces sont presque parfaites, tout se perd dans leur regroupement (E239). Ces groupes prudents vaudraient 0,93 à 0,99 si chacun prenait sa vraie matière, et il n'y en a que 7 à 32 par objet.
 Aucune vérité n'est lue ici, et rien dans les planches ne nomme l'objet.
@@ -182,7 +182,7 @@ def planches(a):
         f = Image.new("RGB", (1540, sum(p.height for p in q)), (128, 128, 128))
         [f.paste(p, (0, sum(x.height for x in q[:j]))) for j, p in enumerate(q)]
         f.save(a.sortie / f"vues_{k // 2 + 1}.jpg", quality=90)
-    t, lignes = 236, []
+    t, lignes, u = 236, [], a.fiche
     for n, k in sorted((n, k) for k, n in numero.items()) if not a.sans_matiere else ():
         c = max(V, key=lambda c: centre(V[c][1] == k)[0] if V[c][2][k] else 0)
         base, m, _ = V[c]
@@ -194,7 +194,12 @@ def planches(a):
         ctx[contours(np.where(m == k, 1, 0))] = (255, 0, 0)
         R_ = max(60, min(3.2 * r + 40, 0.5 * max(base.shape[:2])))
         L.paste(carre(ctx, y, x, R_, t), (70, 2))
-        z = float(np.clip(1.15 * r, 22, 70))  # le gros plan : surtout la pièce, jamais plus de 140 pixels de côté, pour que le grain se voie
+        z = float(np.clip(1.15 * r, 22, 70))
+        if u:  # la même chose en grand, une image par pièce, pour les questions par couple
+            f = Image.new("RGB", (4 * u, u), (30, 30, 30))
+            [f.paste(x, (j * u, 0)) for j, x in enumerate((carre(ctx, y, x, R_, u), *(carre(lire(c, nom), y, x, z, u) for nom in ("base", "l2", "relief"))))]
+            f.save(a.sortie / f"fiche_{n}.jpg", quality=93)
+        # le gros plan : surtout la pièce, jamais plus de 140 pixels de côté, pour que le grain se voie
         for j, nom in enumerate((*LAMPES, "relief"), 1):
             L.paste(carre(lire(c, nom), y, x, z, t), (70 + j * (t + 4), 2))
         lignes.append(L)
@@ -231,8 +236,18 @@ def paires(reponse, n):
 
 
 
-def demander(a):
+def en_ligne(fichier, e=1.0):
     import base64
+    import io
+
+    if e == 1:
+        return "data:image/jpeg;base64," + base64.b64encode(fichier.read_bytes()).decode()
+    im, b = Image.open(fichier), io.BytesIO()
+    im.resize((round(im.width * e), round(im.height * e)), Image.LANCZOS).save(b, "JPEG", quality=93)
+    return "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
+
+
+def demander(a):
     import urllib.request
     from concurrent.futures import ThreadPoolExecutor
 
@@ -244,10 +259,10 @@ def demander(a):
             return
         n, c = len(json.loads((D.parent / f"{D.name}.cle.json").read_text())["numero"]), []
         for p in sorted(D.glob("vues_*.jpg")) + sorted(D.glob("details_*.jpg")):
-            c += [{"type": "text", "text": p.name}, {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(p.read_bytes()).decode()}}]
+            c += [{"type": "text", "text": p.name}, {"type": "image_url", "image_url": {"url": en_ligne(p, a.agrandir)}}]
         c.append({"type": "text", "text": (D / "consigne.txt").read_text()})
         for e in range(a.essais):
-            q = {"model": a.modele, "messages": [{"role": "user", "content": c}], "temperature": 0.6, "top_p": 0.95, "seed": 255 + e, "max_tokens": a.jetons, "chat_template_kwargs": {"enable_thinking": not a.sans_reflexion}}
+            q = {"model": a.modele, "messages": [{"role": "user", "content": c}], "top_p": 0.95, "top_k": 20, "temperature": 1.0, "seed": 255 + e, "max_tokens": a.jetons, "chat_template_kwargs": {"reasoning_effort": a.effort}}
             r = urllib.request.Request(f"{a.serveur}/chat/completions", json.dumps(q).encode(), {"Content-Type": "application/json"})
             try:
                 t = json.load(urllib.request.urlopen(r, timeout=3000))["choices"][0]["message"]["content"] or ""
@@ -265,6 +280,48 @@ def demander(a):
         list(ex.map(un, a.planches))
 
 
+COUPLE = """These two images show two regions, A and B, of ONE object. Each image has four tiles: (1) where the region is, outlined in red; (2) close-up in averaged light; (3) the same close-up under a single lamp; (4) the same close-up, measured surface relief with no colour at all.
+Same material means the same substance and construction, WHATEVER THE COLOUR: a printed pattern, dirt, wear or a different finish do not make a new material. Two different fabrics, two different plastics or rubbers, two different leathers, two metals of different colour are different materials even if they look alike in colour. The object may be made of unexpected materials: judge the surface, not the usual material of that part.
+"""
+QUESTIONS = ("Are regions A and B made of the same material? Answer Yes or No.", "Are regions A and B made of two different materials? Answer Yes or No.")
+
+
+def couples(a):
+    """Une question par couple de pièces, dans les deux ordres et sous ses deux formes : la cote se lit dans la probabilité du mot Yes, sans réflexion. Écrit `<nom>.npz` : cote [n, n]."""
+    import urllib.request
+    from concurrent.futures import ThreadPoolExecutor
+
+    a.sortie.mkdir(parents=True, exist_ok=True)
+
+    def une(x):
+        fiches, i, j, k = x
+        c = [{"type": "text", "text": "Region A:"}, fiches[i], {"type": "text", "text": "Region B:"}, fiches[j], {"type": "text", "text": COUPLE + QUESTIONS[k]}]
+        q = {"model": a.modele, "messages": [{"role": "user", "content": c}], "temperature": 0, "max_tokens": 1, "logprobs": True, "top_logprobs": 20, "chat_template_kwargs": {"reasoning_effort": "off", "enable_thinking": False}}
+        r = urllib.request.Request(f"{a.serveur}/chat/completions", json.dumps(q).encode(), {"Content-Type": "application/json"})
+        for _ in range(3):
+            try:
+                t = json.load(urllib.request.urlopen(r, timeout=600))["choices"][0]["logprobs"]["content"][0]["top_logprobs"]
+                break
+            except OSError as e:
+                print("relance", repr(e)[:120], flush=True)
+        oui, non = (max([y["logprob"] for y in t if y["token"].strip().lower() == m] or [-20.0]) for m in ("yes", "no"))
+        return oui - non
+
+    with ThreadPoolExecutor(a.ensemble) as ex:
+        for D in a.planches:
+            f = a.sortie / f"{D.name}.npz"
+            n = len(json.loads((D.parent / f"{D.name}.cle.json").read_text())["numero"])
+            if f.exists() or n < 2:
+                continue
+            F = [{"type": "image_url", "image_url": {"url": en_ligne(D / f"fiche_{i + 1}.jpg")}} for i in range(n)]
+            L = [(F, i, j, k) for i in range(n) for j in range(n) if i != j for k in range(2)]
+            C = np.zeros((2, n, n))
+            for (_, i, j, k), x in zip(L, ex.map(une, L)):
+                C[k, i, j] = x
+            np.savez(f, memes=C[0], differents=C[1])
+            print(D.name, n, "pièces", len(L), "questions", flush=True)
+
+
 def avis(planches, reponses, groupes):
     """[groupes, groupes] : logit moyen des tirages que deux groupes soient de la même matière. NaN hors des groupes montrés."""
     L = []
@@ -277,7 +334,7 @@ def avis(planches, reponses, groupes):
         P = paires(json.loads(f.read_text()), n).clip(0.05, 0.95)
         k = [c["numero"][str(i + 1)] for i in range(n)]
         G = np.full((groupes, groupes), np.nan)
-        G[np.ix_(k, k)] = np.log(P / (1 - P))
+        G[np.ix_(k, k)] = np.log(P / (1 - P)).clip(-3, 3)
         L.append(G)
     if not L:
         raise SystemExit("aucune réponse")
@@ -298,31 +355,15 @@ def reunir_par_avis(U, aire):
     return h
 
 
-def matieres(M, g, montres, U, trame=None):
-    """Matière de chaque pièce. Les groupes montrés se réunissent par l'avis du modèle, chaque autre pièce rejoint la matière que nos avis lui trouvent la plus proche."""
-    from labo import reunir as R
+def avec_avis(M, brut, planches, reponses, poids, trame=None):
+    """Le même objet, où l'avis du modèle s'ajoute à la cote entre les groupes prudents. Son logit est borné à 3 : avec un poids de 2 il ne renverse jamais une cote plus loin que 6 du zéro. Nos mesures gardent donc le dernier mot là où elles sont nettes (E255).
 
-    n = M["n"].astype(float)
-    lot = reunir_par_avis(U[np.ix_(montres, montres)], np.array([n[g == i].sum() for i in montres]))
-    h = np.full(len(n), -1)
-    for i, k in zip(montres, lot):
-        h[g == i] = k
-    M = R.avec_doute(M, 0.5)
-    T = (R.avec_trame(M, trame, 1) if trame else M)["T"]
-    w = np.maximum(n[:, None] * n, 1e-9)
-    cote = np.stack([T[:, h == k].sum(1) / np.maximum(w[:, h == k].sum(1), 1e-9) for k in range(lot.max() + 1)], 1)
-    return np.where(h >= 0, h, cote.argmax(1))
-
-
-def decider(a):
-    from labo import reunir as R
-
-    M = torch.load(a.mesures, weights_only=False)
-    g, montres = prudents(M, a.trame)
-    for D in a.planches:  # mêmes pièces que celles montrées au modèle
+    `brut` : les mesures telles que `planches` les a lues. Le niveau de réunion se calcule avant, sur nos seuls avis."""
+    g, _ = prudents(brut, trame)
+    for D in planches:  # mêmes pièces que celles montrées au modèle
         assert json.loads((D.parent / f"{D.name}.cle.json").read_text())["groupe"] == g.tolist(), f"{D} : planches d'autres pièces"
-    h = matieres(M, g, montres, avis(a.planches, a.reponses, int(g.max()) + 1), a.trame)
-    print(M["objet"], len(montres), "groupes montrés,", R.ecrire(M, h[M["relais"]], 0, a.carte / M["objet"] / "3d"), "matières", flush=True)
+    u = np.nan_to_num(avis(planches, reponses, int(g.max()) + 1))[np.ix_(g, g)] * (g[:, None] != g)
+    return {**M, "T": M["T"] + poids * u * M["n"][:, None] * M["n"]}
 
 
 if __name__ == "__main__":
@@ -335,6 +376,7 @@ if __name__ == "__main__":
     q.add_argument("--trame", type=Path)
     q.add_argument("--tirage", type=int, default=0)
     q.add_argument("--sans_matiere", action="store_true")
+    q.add_argument("--fiche", type=int, default=0, help="côté en pixels des vignettes d'une fiche par pièce, pour `couples`")
     q = s.add_parser("demander")
     q.add_argument("planches", type=Path, nargs="+")
     q.add_argument("--sortie", type=Path, required=True)
@@ -343,12 +385,13 @@ if __name__ == "__main__":
     q.add_argument("--essais", type=int, default=4)
     q.add_argument("--jetons", type=int, default=16000)
     q.add_argument("--ensemble", type=int, default=8)
-    q.add_argument("--sans_reflexion", action="store_true")
-    q = s.add_parser("decider")
-    q.add_argument("mesures", type=Path)
-    q.add_argument("carte", type=Path)
-    q.add_argument("--planches", type=Path, nargs="+", required=True)
-    q.add_argument("--reponses", type=Path, required=True)
-    q.add_argument("--trame", type=Path)
+    q.add_argument("--agrandir", type=float, default=1.4, help="les planches agrandies avant l'envoi : un grain se lit mieux sur plus de jetons")
+    q.add_argument("--effort", default="high", help="réflexion de Qwen4 : off, low, high, xhigh. Sans elle, rien ne va (E255)")
+    q = s.add_parser("couples")
+    q.add_argument("planches", type=Path, nargs="+")
+    q.add_argument("--sortie", type=Path, required=True)
+    q.add_argument("--serveur", default="http://localhost:8011/v1")
+    q.add_argument("--modele", default="qwen")
+    q.add_argument("--ensemble", type=int, default=24)
     a = p.parse_args()
-    {"planches": planches, "demander": demander, "decider": decider}[a.faire](a)
+    {"planches": planches, "demander": demander, "couples": couples}[a.faire](a)
