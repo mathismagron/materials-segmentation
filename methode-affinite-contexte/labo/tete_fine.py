@@ -187,14 +187,14 @@ class Octets(torch.utils.data.Dataset):
 
         if source == "simulee":
             with np.load(x["fichier"]) as z:
-                vraies = z["classes"].tolist() if "classes" in z.files else None  # vraies scènes (`labo.multilum`) : deux morceaux d'une même classe ne disent rien
+                vraies = z["relation"].astype(np.int64) if "relation" in z.files else z["classes"].tolist() if "classes" in z.files else None  # `relation` : un professeur, couple par couple (`labo.eleve`)  # vraies scènes (`labo.multilum`) : deux morceaux d'une même classe ne disent rien
                 dispo = sorted((k for k in z.files if k[0] == "i" and k[1:].isdigit()), key=lambda k: int(k[1:]))
                 k = int(rng.integers(1, self.images + 1))
                 pris = list(rng.choice(dispo[1:], min(k, len(dispo) - 1), replace=False))
                 if len(pris) == self.images or rng.random() < 0.6:
                     pris = [dispo[0], *pris][: self.images]
                 octets, m = [torch.from_numpy(z[p].copy()) for p in (*pris, dispo[0])], z["m"].astype(np.int32)
-            classes, base = vraies or [0, *(1000 + j for j in range(1, int(m.max()) + 1))], [p == dispo[0] for p in pris]
+            classes, base = vraies if vraies is not None else [0, *(1000 + j for j in range(1, int(m.max()) + 1))], [p == dispo[0] for p in pris]
         elif source == "realmat":
             from labo.realmat import lire_masques, morceaux
 
@@ -393,6 +393,15 @@ def tirer(e, n, g, q=None):
     return ou[cles.topk(min(n, len(ou))).indices]
 
 
+def relations(a, b, classes):
+    """(même matière, le couple dit quelque chose) pour deux étiquettes. `classes` : une par étiquette, et deux étiquettes d'une même classe ne disent rien. Ou une table [K, K] : 1 même, 0 autre, -1 on ne sait pas (`labo.eleve`)."""
+    if classes.dim() == 2:
+        r = classes[a, b]
+        return r == 1, r >= 0
+    meme = a == b
+    return meme, meme | (classes[a] != classes[b])
+
+
 def pertes(vues, classes, biais, simulee, g, n=1200, ancres=1500, voisins=16, entre=0.4, par_piece=False, doutes=None):
     """(perte entre points de toute la vue, perte entre points proches). `vues` : [(z [D, h, w], matière [h, w], pièce [h, w])], une ou deux poses d'une même scène. `doutes` : [h, w] par vue, retiré de la cote des deux côtés (`labo.surete`), la perte locale n'est alors pas calculée."""
     I = [tirer(e, n // len(vues), g, q if par_piece and simulee else None) for _, e, q in vues]
@@ -401,13 +410,13 @@ def pertes(vues, classes, biais, simulee, g, n=1200, ancres=1500, voisins=16, en
     Zi = torch.cat([z.flatten(1)[:, i].T.float() for (z, _, _), i in zip(vues, I)])
     a = torch.cat([e.flatten()[i] for (_, e, _), i in zip(vues, I)])
     p = torch.cat([q.flatten()[i] + 100_000 * k for k, ((_, _, q), i) in enumerate(zip(vues, I))])
-    c, n2 = classes[a], Zi.square().sum(1)
+    n2 = Zi.square().sum(1)
     S = biais - (n2[:, None] + n2[None] - 2 * Zi @ Zi.T).clamp_min(0)  # `cdist` rend un gradient infini à distance nulle
     if doutes is not None:
         t = torch.cat([d.flatten()[i].float() for d, i in zip(doutes, I)])
         S = S - t[:, None] - t[None]
-    meme = a[:, None] == a[None]
-    poids = (meme | (c[:, None] != c[None])).float().fill_diagonal_(0)
+    meme, dit = relations(a[:, None], a[None], classes)
+    poids = dit.float().fill_diagonal_(0)
     if simulee:  # parts des paires « même matière » : dans une pièce, entre deux pièces séparées, entre deux poses
         v = p // 100_000
         pose, piece = v[:, None] != v[None], p[:, None] != p[None]
@@ -418,6 +427,7 @@ def pertes(vues, classes, biais, simulee, g, n=1200, ancres=1500, voisins=16, en
             if n_ > 0:
                 poids = torch.where(ou, poids * (part * total / n_).clamp(max=20), poids)
     else:  # un morceau « tissu » d'une photo réunit parfois deux habits qui se touchent
+        c = classes[a]
         w = vues[0][1].shape[1]
         lieu = torch.stack([I[0] // w, I[0] % w], 1)
         loin = (lieu[:, None] - lieu[None]).abs().amax(-1) > 90
@@ -461,8 +471,8 @@ def proches(z, e, i, classes, biais, g, ancres, voisins):
     y, x = (k // w)[:, None] + (r * t.sin()).round().long(), (k % w)[:, None] + (r * t.cos()).round().long()
     ok = (y >= 0) & (y < h) & (x >= 0) & (x < w)
     j = y.clamp(0, h - 1) * w + x.clamp(0, w - 1)
-    meme = plat[k][:, None] == plat[j]
-    ok &= (plat[j] > 0) & (meme | (classes[plat[k]][:, None] != classes[plat[j]])) & (j != k[:, None])
+    meme, dit = relations(plat[k][:, None], plat[j], classes)
+    ok &= (plat[j] > 0) & dit & (j != k[:, None])
     s = biais - ((Z[k][:, None] - Z[j]) ** 2).sum(-1)
     return entropie(s, meme, ok.float())
 
