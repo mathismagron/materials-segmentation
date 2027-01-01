@@ -5791,6 +5791,22 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Constat, 2027-01-01 à 07:45 UTC.** Sur vingt-trois autres objets lus de bout en bout, G fait 0,915 et la chaîne figée 0,948 : **0,033 de moins, au-delà des 0,02 permis.** Presque tout vient de coupures : théière (0,783 pour 0,974), jeep (0,791 pour 1,000), perceuse (0,788 pour 0,992), sac (0,703 pour 0,877), `minotaur`, `moka_pot`. La lanterne gagne (0,837 pour 0,542).
 - **Ce qui manque à G** : en simplifiant, j'avais retiré l'épreuve du décor serrée (`SERRE=0.10`, E198), qui réunit deux teintes au même reflet, et le veto de la couleur du miroir entre métaux (`PIC=1`, E201). Ces deux règles ne lisent ni vérité ni réseau.
 - **Critère, écrit à 07:50 UTC avant la première carte** : G3 = G et ces deux règles, mêmes pièces. Elle remplace G si la moyenne des autres objets revient à moins de 0,02 de la chaîne figée, et si celle des chaussures ne baisse pas de plus de 0,005.
+- **Résultat partiel, 08:15 UTC, vingt-cinq objets** : G3 égale G partout, sauf le sac, qui passe de 0,703 à 0,867. Aucune chaussure ne bouge. Les coupures de la théière, de la jeep et de la perceuse ne viennent donc pas de là.
+
+### E247. Les douze chaussures scellées, une seule lecture
+
+- **Quoi** : `c13` à `c24`, chacune sous les deux appareils, soit vingt-quatre lectures. Recettes faites par un agent, jamais vues par moi ni par une version. Empreinte des recettes : `fb257c6e`.
+- **Ordre** : les témoins, figés depuis des jours ou depuis ce matin, commencent tout de suite : `t13`, chaîne figée (`p9zq`), chaîne figée au zéro relatif (`p9zqr`). **Aucune note n'est calculée avant que la version finale soit figée et son commit poussé.**
+- **Attentes, écrites le 2027-01-01 à 08:20 UTC avant toute lecture**, d'après le juge ouvert :
+
+  | | ARI moyen | pire | matières pures |
+  |---|---|---|---|
+  | version finale (G3, ou G3 avec la tête réapprise) | 0,90 | 0,70 | 87 % |
+  | chaîne figée | 0,83 | 0,30 | 78 % |
+  | chaîne figée, zéro relatif | 0,78 | 0,15 | 74 % |
+  | t13 | 0,75 | 0,45 | 65 % |
+
+- **Réussite** : la version finale bat la chaîne figée et t13 d'au moins 0,03 en moyenne sur les vingt-quatre lectures, avec un intervalle à 95 %, tiré par chaussure, au-dessus de zéro, et une pire note plus haute.
 
 ## Pièges relevés
 
