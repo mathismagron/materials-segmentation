@@ -1,6 +1,45 @@
 # Entraînement sur Vulcan : que lancer, et quand s'arrêter
 
-**À lire d'abord : « Après la cinquième phase », plus bas.** Cette section, écrite le 31 décembre 2026, remplace les plans d'avant. Le reste garde les commandes, les mesures et l'histoire.
+**À lire d'abord : « À lancer dès le 4 janvier » juste en dessous**, écrit le 1er janvier 2027. Il remplace les plans d'avant, y compris « Après la cinquième phase ». Le reste garde les commandes, les mesures et l'histoire.
+
+
+## À lancer dès le 4 janvier
+
+### La réponse courte
+
+**Ne pas lancer « la même chose en dix fois plus grand ».** Je l'ai mesuré en petit, le 31 décembre et le 1er janvier, et c'est non :
+
+| Ce qu'on pourrait agrandir | Mesure en petit | Ce que cela donne sur nos objets |
+|---|---|---|
+| Huit fois plus de scènes pour D1 (211, puis 1 680), E242 | erreur simulée de 15 à 29 % plus basse | **rien** : 0,868 puis 0,860 une fois P9 à côté |
+| Deux graines de D1 et deux de P9, E243 et E248 | | rien : 0,825 des deux façons sur les chaussures |
+| La tête P9 réapprise sur la loi à deux appareils, E245 | arrêtée au pas 1 600 sur 5 000 | rien à ce stade : 0,825 contre 0,827 |
+| P9 sur de vraies scènes à plusieurs lampes, E240 | P9 y fait déjà 0,98 d'aire | le lot n'apprendrait rien |
+| P9 lue plus finement, E241 et E248 | | rien |
+
+**Ce qui est prouvé en petit** : la recette de D1, loi v8 à deux appareils, 105 minutes d'une L40S. À zéro égal, elle fait passer huit chaussures jamais apprises de 0,759 à 0,900 (E244). Elle est prête à copier plus bas, mais elle a déjà donné l'essentiel de ce qu'elle peut donner.
+
+@@GRIS_VULCAN@@
+
+### Commandes, prêtes à copier
+
+Testées telles quelles sous `bash` sur une L40S louée. **Jamais lancées sous Slurm ni sur Vulcan** : commencer par l'essai de dix minutes. Installation et comptes : section « Commandes » plus bas et `docs/cluster.md`.
+
+```bash
+cd $SCRATCH/materials-segmentation/methode-affinite-contexte && source .venv/bin/activate
+export S=$SCRATCH/affinite-contexte/s; mkdir -p $S/W/fines $S/W/reseaux
+# poids de départ et matières du simulateur, sur le noeud de connexion
+hf download Xelema/materials-segmentation --repo-type dataset --include "nuit6-e230/poids/*" --local-dir $S/hf
+cp $S/hf/nuit6-e230/poids/{M1,D1c,D1d}.pt $S/W/reseaux/; cp $S/hf/nuit6-e230/poids/P9.pt $S/W/fines/
+python -m labo.sim2.mesurees telecharger; python -m labo.sim2.tissus_axf telecharger   # recherche seulement, jamais republiés
+python -m labo.sim2.modeles $S/glb --n 3000; python -m labo.sim2.banque; python -m labo.sim2.banque --imprimes 500
+# essai de dix minutes : dix scènes, leurs avis, trente pas
+P=python bash cluster/v8_vulcan.sh lot essai v4+vrais 400000 400009 && P=python bash cluster/v8_vulcan.sh avis essai && P=python bash cluster/v8_vulcan.sh d1 essai 1 30 essai
+# les scènes : 400 par tâche, une heure
+sbatch --array=0-3 cluster/v8_lots.sbatch
+# un réseau, une graine : 6 000 pas, une tâche de 2 h
+NOM=D1e GRAINE=5 PAS=6000 LOTS="w0 w1 w2 w3" sbatch --array=1-2%1 cluster/v8_d1.sbatch
+```
 
 Écrit le 2026-12-24, à la fin de la mission du même jour. Les fiches citées sont dans [`TRACKER.md`](TRACKER.md).
 **[mesuré]** vient d'une commande de la mission, **[supposé]** n'a pas été vérifié. Rien n'a tourné sur Vulcan même.
