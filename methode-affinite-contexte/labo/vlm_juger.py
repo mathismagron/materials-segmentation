@@ -4,6 +4,7 @@
 
 Les planches de l'objet `o` s'appellent `<o>__t<k>` (`labo.vlm planches ... <dossier>/<o>__t<k> --tirage k`), et leurs réponses `<o>__t<k>.json` ou `.npz`.
 Par objet : l'aire sous la courbe entre couples de pièces montrées (0,5 : hasard, 1 : tous les couples d'une même matière mieux notés que les autres), et l'ARI du modèle seul, petites pièces comprises.
+`sneakers` est jugée ici sur toute sa surface, alors que les notes du bilan ne portent que sur sa zone de réglage.
 La vérité n'est lue qu'ici. Aucun réglage n'en sort.
 """
 
