@@ -8,7 +8,7 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de la vérité, 0 qu
 
 - **Le but n'est pas atteint.** Aucune chaussure n'a zéro faute, et `sneakers`, la seule vraie, n'a pas progressé.
 - **Sur des chaussures de synthèse jamais vues, la nouvelle version gagne, et c'est prouvé.** Douze chaussures scellées, sous deux appareils, lues une seule fois : **0,946**, contre 0,915 pour la chaîne figée et 0,823 pour t13. La pire fait 0,877, contre 0,605 et 0,387. 111 matières pures sur 134, contre 103 et 74.
-- **Sur de vraies photos, elle ne gagne pas.** @@REEL_ESSENTIEL@@
+- **Sur de vraies photos, elle ne gagne pas.** Cinq vrais objets, lus deux fois de zéro avec le même résultat : 0,94 pour la chaîne figée, 0,91 pour G5, 0,87 pour G4. Sur `sneakers` : 0,75, 0,71 et 0,72. **Sur des photos prises comme MARTINE, je conseille donc de garder la chaîne figée.**
 - **Sur un autre appareil, elle gagne nettement, avec peu d'objets.** Cinq objets d'OpenIllumination : 0,72 contre 0,40. Le chapeau `obj_18` passe de −0,01 à 0,99, le hérisson de 0,02 à 0,97. Mais le champignon baisse de 0,92 à 0,66, et la baleine reste fausse.
 - **Elle est bien plus simple** : deux avis au lieu de onze, trois à cinq fois plus rapide.
 - **Le mur est le réel, et il n'est pas seulement visuel.** Sur MARTINE et Bonn, la tête visuelle trie presque aussi bien le réel que la synthèse (0,91 et 0,93 d'aire). L'avis physique, lui, s'effondre (0,84 et 0,92), surtout sur le métal et le brillant.
@@ -18,7 +18,9 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de la vérité, 0 qu
 
 | Vos photos | Version | Pourquoi |
 |---|---|---|
-@@CONSEIL@@
+| lampes du côté de la caméra, comme MARTINE ou Bonn | **la chaîne figée, `chaine_p9zq`** | 0,94 contre 0,91 (G5) et 0,87 (G4) sur nos cinq vrais objets. Elle y a été réglée pendant quatre missions, ce qui la flatte |
+| lampes tout autour de l'objet, comme OpenIllumination ou OLATverse | **G5, `chaine_G5`** | 0,72 contre 0,40. G5 et G4 y sont à égalité, et G5 fait mieux que G4 sur le réel |
+| chaussures de synthèse, ou beaucoup d'objets à lire vite | **G4, `chaine_G4`** | 0,95 contre 0,92 sur les chaussures scellées, trois à cinq fois plus rapide |
 
 ## Ce qui est prouvé, et ce qui ne l'est pas
 
@@ -35,7 +37,24 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de la vérité, 0 qu
 
 ## Les notes, des photos à la carte, par une seule commande
 
-@@NOTES@@
+ARI moyen, et la pire note entre parenthèses.
+
+| | t13 | chaîne figée | G4 | G5 |
+|---|---|---|---|---|
+| **Chaussures, synthèse, scellées** : douze, deux appareils | 0,823 (0,387) | 0,915 (0,605) | **0,946 (0,877)** | 0,941 (0,837) |
+| Chaussures, synthèse, de développement : dix-sept | 0,728 (0,136) | 0,829 (0,144) | **0,907 (0,747)** | 0,885 (0,619) |
+| **Chaussure, vraie photo** : `sneakers`, zone de réglage | 0,522 | **0,745** | 0,723 | 0,707 |
+| **Autres objets, vraies photos** : `moka_pot`, `minotaur`, `buddha`, `plate` | 0,739 (0,112) | **0,985 (0,966)** | 0,906 (0,804) | 0,960 (0,885) |
+| Autres objets, synthèse : dix-neuf | non relu | **0,946** (0,542) | 0,937 (0,788) | non lu |
+| **Autre appareil, vraies photos** : cinq d'OpenIllumination | 0,458 sur quatre | 0,404 (−0,011) | **0,721 (0,093)** | **0,721 (0,093)** |
+| Autre appareil, mêmes matières : `minotaur` et `buddha` sous des flashs tout autour | 0,547 | 0,932 | 0,928 | **0,982** |
+
+Quatre notes de la chaîne figée sur les peluches et sept sur les chaussures de développement viennent des lectures de la veille. Les `dev2` et `dev3` de la chaîne figée viennent de la cinquième phase (E226).
+
+| Chaussures scellées | t13 | chaîne figée | G4 | G5 |
+|---|---|---|---|---|
+| matières pures sur 134 | 74 | 103 | 111 | **112** |
+| contours à 0,5 mm (F), lampes côté caméra, puis tout autour | 0,758, 0,549 | 0,867, 0,677 | **0,903, 0,712** | 0,903, 0,709 |
 
 ## Ce que j'ai compris
 
@@ -45,7 +64,7 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de la vérité, 0 qu
 4. **Sur le réel, le défaut principal n'est pas de couper, c'est de trop rapprocher.** Entre deux matières de nos vrais objets, la tête visuelle donne +0,8 à +1,5, contre −0,9 à −1,8 sur les rendus. Ce n'est ni la photo réelle (−5,0 sur de vraies scènes du MIT), ni les tissus blancs voisins (−2,8), ni le contexte, ni le mélange des vues : chacune de ces hypothèses a été testée et réfutée.
 5. **L'avis physique se trompe sur ce qui brille, en vrai seulement.** Lui donner moitié moins de poids là où une pièce brille gagne 0,04 sur les cinq vrais objets (G5).
 6. **P1 prise à la lettre est une bonne règle.** Deux groupes de même avis, de même teinte et de même reflet sont la même matière, quel que soit le seuil. La jeep passe de 0,79 à 1,00.
-7. **Une lecture n'est pas une mesure.** @@BRUIT@@
+7. **Une lecture n'est pas une mesure.** Une seule réunion de deux groupes fait bouger un objet de 0,1 à 0,3. Je compare donc des notes attendues sous de petites secousses, puis je vérifie de bout en bout. Relue de zéro, chaque version retombe à 0,002 près de sa moyenne.
 
 ## Ce qui a échoué
 
