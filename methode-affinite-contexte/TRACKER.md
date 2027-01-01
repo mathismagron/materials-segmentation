@@ -5713,6 +5713,29 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 
 - **Conclusion** : piste fermée en vingt minutes au lieu de six heures de carte. P9 sait déjà séparer de vraies matières franches. Ce qui lui manque est plus fin que ce que ces jeux étiquettent.
 
+### E241. Une même matière en deux couleurs : la faute la plus fréquente des chaussures, et cinq réparations qui échouent
+
+- **Constat, 2027-01-01 à 02:45 UTC**, version G, trente et une lectures, couples de pièces d'une même matière : la cote médiane passe de +3,8 à couleur égale à −0,3 quand les couleurs diffèrent franchement (rendus). Entre deux matières : −3,3 puis −4,8. Sur dix chaussures, c'est la première cause de coupure : cuir vert et blanc de `c03`, cuir rouge et noir de `e02`, doublure, sangle et élastique en deux teintes.
+- **Ce n'est pas un manque de la loi** : sur nos scènes, 11 à 24 % des matières portent deux couleurs franches, et D1c y répond encore +1,3 à +2,2 (P9 : +0,7 à +1,2), même à grand contraste. Moins de 9 % passent sous −1,5. Le réseau sait le faire en simulation et pas sur des matières mesurées jamais apprises.
+- **Vu en grand** (planche à part, hors dépôt) : une part de ces couples est difficile pour un oeil aussi. Le passepoil blanc de `c07` ne montre pas la trame de sa doublure bleue, la semelle sombre de `c03b` est presque noire sous toutes les lampes.
+- **Réparations essayées, toutes sur les mêmes pièces, règle choisie sans l'objet noté** :
+
+  | Essai | sans | avec |
+  |---|---|---|
+  | rendre aux couples ce que l'écart de couleur leur prend (quarante réglages) | 0,852 | 0,789 |
+  | lire D1 avec une seule couleur de base partout, treize objets, règle fixe | 0,738 | 0,664 |
+  | lire P9 à pleine finesse (1024 à 1536, quatre cadrages) au lieu de 768 à 1280 | 0,811 | 0,811 |
+  | choisir le niveau le plus stable entre deux moitiés des vues, entre D1 et P9, et entre niveaux voisins | 0,848 | 0,835 hors objet |
+  | ajouter la somme figée de onze réseaux, treize objets | 0,790 | 0,803 |
+
+- **Ce qu'il faut en retenir** : la moyenne d'une version selon `part` ondule de 0,02 d'un cran à l'autre (0,825, 0,848, 0,820 pour 0,32, 0,34 et 0,36). **Tout écart de moins de 0,02 entre deux versions est du bruit.** On compare désormais les moyennes lissées sur `part` de 0,30 à 0,42.
+
+### E242. Combien de scènes faut-il ? La courbe d'échelle de D1
+
+- **Question, pour Vulcan** : produire dix fois plus de scènes v8 servirait-il ?
+- **Essai** : la recette exacte de D1c (départ M1, 6 000 pas, graine 3), sur une scène sur huit puis une sur trois, au lieu des 1 680.
+- **Critère, écrit le 2027-01-01 à 03:35 UTC avant le premier pas** : sur les scènes de contrôle jamais apprises, erreur d'aire (1 moins l'aire) des chaussures sous les deux appareils. Si elle baisse d'au moins 10 % de un huitième à un tiers, et encore d'au moins 10 % d'un tiers au tout, plus de scènes vaut le calcul. Sinon non. Les vrais objets sont lus aussi, pour voir si le contrôle les prédit.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).
