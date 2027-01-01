@@ -5857,6 +5857,25 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 
 - **Réparation** : la cote de P9 entre deux pièces se calcule dans chaque photo qui montre les deux, puis se moyenne. 75 à 99 % des couples se voient ensemble. Les autres gardent l'ancienne cote, moins l'écart médian de l'objet entre les deux façons. Aucun apprentissage, aucune vérité.
 - **Critère, écrit avant la première réunion** : dans G4, mêmes pièces, même règle de niveau, note lissée sur `part`. Retenue si `sneakers` et les quatre autres vrais objets gagnent ensemble 0,02 au moins, sans que les chaussures de synthèse perdent plus de 0,02. Les scellées ne servent pas à en décider.
+- **Résultat, 11:05 UTC : critère manqué.** À note lissée égale par ailleurs, `sneakers` gagne (0,754 à 0,809) mais `moka_pot` tombe (0,678 à 0,320), et les cinq vrais objets passent de 0,853 à 0,786. Mieux trier les couples n'a pas fait de meilleures cartes, comme en E206. La cote dans la photo reste une piste pour l'apprentissage de la tête, pas une réparation.
+- **Corriger la couleur sur D1 seul, rejeté aussi** : lui rendre 1 à 3 quand les teintes diffèrent ne change rien au réel (0,856, 0,821 et 0,804 pour 0,853).
+
+### E251. Douter de D1 là où une pièce brille
+
+- **Une mesure moins nerveuse d'abord** : sur cinq vrais objets, une seule réunion fait basculer la note. Chaque réglage est donc noté sous six secousses des cotes et trois valeurs de `part`, sur cinquante objets, chaîne complète sans les bords.
+- **Ce qu'elle montre** : le coupable sur le réel est D1. Moins il pèse, mieux vont les vrais objets (0,842 à poids égal, 0,903 à 0,6 contre 1,4), et moins bien les rendus (0,926, puis 0,903). Les pertes sont sur le métal et le brillant : D1 coupe l'aluminium de `moka_pot` et confond bronze et marbre. Sur nos scènes simulées, il y est bon.
+- **Réparation** (`labo.reunir --doute 0.5`) : entre deux pièces dont l'une brille, au seuil de brillance que la chaîne utilise déjà (1,2), D1 compte pour moitié et P9 prend le reste. Entre deux pièces mates, rien ne change.
+
+  | Note attendue | G4 | doute de 0,5 | doute de 0,3 | poids 0,6 et 1,4 partout |
+  |---|---|---|---|---|
+  | cinq vrais objets (MARTINE et Bonn) | 0,842 | **0,906** | 0,920 | 0,903 |
+  | dix-huit chaussures de synthèse | 0,871 | 0,865 | 0,860 | 0,865 |
+  | cinq objets d'OpenIllumination | 0,664 | 0,664 | 0,664 | 0,617 |
+  | vingt-deux autres rendus | **0,926** | 0,898 | 0,894 | 0,903 |
+
+  0,5 est la moitié, pas un réglage fin. Entre 0,3 et 0,5 tout est dans le bruit.
+- **Critère, écrit le 2027-01-01 à 11:22 UTC avant la première carte** : G5 = G4 et ce doute, de bout en bout. Elle devient la version conseillée sur de vraies photos si les cinq vrais objets gagnent 0,02 au moins sur G4, et si ni les chaussures de synthèse ouvertes ni les objets d'OpenIllumination ne perdent plus de 0,02. La perte sur les autres rendus sera donnée telle quelle.
+- **Chaussures scellées** : aucune de leurs notes n'a encore été calculée. G5 est figée par le commit de cette fiche et s'ajoute aux versions qui les lisent, avant l'ouverture. Rien ne sera réglé après.
 
 ## Pièges relevés
 

@@ -274,3 +274,14 @@ def test_deux_groupes_que_rien_ne_distingue_se_reunissent_malgre_le_niveau():
     assert groupes(R.avec_identique(deux(**jumelles), 0.15, 0.10), niveau=-3) == 1
     for autre in (dict(tb=BLEU, cote=1.5), dict(tb=BLANC, cote=-0.5), dict(tb=BLANC, cote=1.5, b=0.6 * LOBE)):  # autre teinte, avis contraires, autre reflet
         assert groupes(R.avec_identique(deux(**autre), 0.15, 0.10), niveau=-3, seuil=0) == 2, autre
+
+
+def test_le_reseau_physique_pese_moins_la_ou_une_piece_brille():
+    M = objet([LOBE, MAT, MAT], [BLANC] * 3, np.zeros((3, 3)))
+    D, P = np.array([[3.0, -2, -2], [-2, 3, -2], [-2, -2, 3]]), np.array([[3.0, 1, 1], [1, 3, 1], [1, 1, 3]])
+    w = M["n"][:, None] * M["n"]
+    M |= {"T": (D + P) * w, "reseaux": [D * w]}
+    Q = R.avec_doute(M, 0.5)["T"] / w
+    assert np.isclose(Q[0, 1], 0.5 * -2 + 1.5 * 1) and np.isclose(Q[1, 0], Q[0, 1])  # la première brille
+    assert np.isclose(Q[1, 2], -1)  # deux pièces mates : rien ne change
+    assert np.isclose(Q[0, 0], 6) and R.avec_doute(M, 1) is M
