@@ -1,0 +1,39 @@
+"""Le grand modèle qui réunit les pièces (labo.vlm) : ses réponses se lisent sans perte, et rien d'autre que son avis ne décide."""
+import json
+
+import numpy as np
+import pytest
+
+from labo import vlm
+
+
+def rep(*matieres, doutes=()):
+    return {"materials": [{"pieces": p, "what": "", "confidence": c} for p, c in matieres], "doubts": [{"a": a, "b": b, "same_probability": x} for a, b, x in doutes]}
+
+
+def test_une_reponse_incomplete_est_refusee():
+    for r in (rep(([1, 2], 1)), rep(([1, 2], 1), ([2, 3], 1)), rep(([1, 2, 3, 4], 1))):
+        with pytest.raises(ValueError):
+            vlm.paires(r, 3)
+
+
+def test_les_doutes_remplacent_la_confiance_des_groupes():
+    P = vlm.paires(rep(([1, 2], 0.8), ([3], 0.4), doutes=[(1, 3, 0.6), (1, 9, 0.9)]), 3)
+    assert P[0, 1] == pytest.approx(0.86) and P[1, 2] == pytest.approx(0.32) and P[0, 2] == P[2, 0] == 0.6
+
+
+def test_les_numeros_au_hasard_reviennent_aux_memes_groupes(tmp_path):
+    """Deux tirages aux numéros différents, la même réponse : le même avis."""
+    vrai, L = {4: 0, 7: 0, 2: 1}, []
+    for t, ordre in enumerate(([4, 7, 2], [2, 4, 7])):
+        D = tmp_path / f"t{t}"
+        D.mkdir()
+        (tmp_path / f"t{t}.cle.json").write_text(json.dumps({"numero": {str(i + 1): k for i, k in enumerate(ordre)}, "groupe": []}))
+        (tmp_path / "r").mkdir(exist_ok=True)
+        (tmp_path / "r" / f"t{t}.json").write_text(json.dumps(rep(*(([i + 1 for i, k in enumerate(ordre) if vrai[k] == m], 0.9) for m in (0, 1)))))
+        L.append(D)
+    U, V = vlm.avis(L, tmp_path / "r", 8), vlm.avis(L[:1], tmp_path / "r", 8)
+    assert np.allclose(U, V, equal_nan=True) and U[4, 7] > 0 > U[4, 2] and np.isnan(U[0, 1])
+    k = [4, 7, 2]
+    h = vlm.reunir_par_avis(U[np.ix_(k, k)], np.ones(3))
+    assert h[0] == h[1] != h[2]

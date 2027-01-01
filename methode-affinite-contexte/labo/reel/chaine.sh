@@ -11,6 +11,7 @@
 #   REGLES    règle du découpage en pièces, dans $W.   TRAME="trame:1" : têtes de trame et leur poids, dans $W
 #   NIVEAU, CONTACT   de labo.reunir.   BORDS="t13:0.23 M1:0.55 L1:0.11 ..." : avis de la reprise des bords
 #   SERRE=0.10 épreuve du décor tentée aussi sous la borne de cote, si les reflets sont les mêmes à si peu près (E198).   PIC=1 veto de la couleur du miroir entre métaux (E201).   LISSE=1 veto de la rugosité entre groupes non métalliques, lue par LINO-UniPS (E205, code et poids sous $LINO).   SOMBRE="z" : avis de TETES relus au canal le plus sombre, pour les couples que la teinture peut expliquer (E200)
+#   VLM=qwen   un grand modèle de vision et langage, servi à VLM_SERVEUR (http://localhost:8011/v1), dit quelles pièces sont de la même matière et remplace la réunion par la cote (labo.vlm, E255). VLM_TIRAGES=3. Demande TRAME. Des réponses déjà rangées dans <version>/vlm/<VLM>/t<k>.json ne se redemandent pas
 #   Une version plus simple ne donne que ce dont elle a besoin, le reste se saute. Exemples : labo/reel/chaine_t13.env, labo/reel/chaine_un_avis.env
 #   POIDS="D1:1" ZERO=0   poids des avis écrits ici, au lieu d'un fichier REGLAGES
 #   PIECES_DE=p9zq   les pièces d'une autre version, lue avant avec GARDER=pieces. Son nom entier s'écrit avec ses règles de lampes (`p9zq_l60m12`)
@@ -25,7 +26,7 @@
 #   NOMMER=1   dit seulement le nom entier de la chaîne et son dossier, sans rien lire
 #   A_PART=loin   un même nom d'objet lu sur d'autres photos (autre MATERIALS_SEG_DATA) : dossier de travail et cartes à part, comme pour une règle de lampes
 # Une étape complète ne se refait pas : on compte ses fichiers. Sortie : $S/cartes/<NOM>_<objet>_b/<essai>/<objet>/3d, écrite aussi dans <dossier de la version>/carte.txt une fois finie
-set -u; o=$1; unset GRIS SANS_COULEUR DOUTE IDENTIQUE SERRE PIC LISSE SOMBRE PIECES_DE PIECES_PAR VOTE REFLETS SANS_ENVERS ZRESEAUX REGLAGES POIDS ZERO TRAME LIT_AVIS; RESEAUX=; LUES=; TETES=; BORDS=; CONTACT=0; NIVEAU=0; . "$2"
+set -u; o=$1; unset VLM GRIS SANS_COULEUR DOUTE IDENTIQUE SERRE PIC LISSE SOMBRE PIECES_DE PIECES_PAR VOTE REFLETS SANS_ENVERS ZRESEAUX REGLAGES POIDS ZERO TRAME LIT_AVIS; RESEAUX=; LUES=; TETES=; BORDS=; CONTACT=0; NIVEAU=0; . "$2"
 s=${A_PART:+_$A_PART}  # tout ce qui change les mesures change aussi le nom et le dossier de travail
 case ${JETONS:-0} in 0) unset JETONS;; *) export JETONS; s+=_j$JETONS;; esac
 case ${LAMPES_ANGLE:-0} in 0) unset LAMPES_ANGLE LAMPES_MIN;; *) export LAMPES_ANGLE LAMPES_MIN=${LAMPES_MIN:-12}; s+=_l${LAMPES_ANGLE}m$LAMPES_MIN;; esac
@@ -125,6 +126,13 @@ if [ -n "${IDENTIQUE:-}" ]; then PLUS+=(--identique $IDENTIQUE); e+=_identique; 
 if [ -n "${DOUTE:-}" ]; then PLUS+=(--doute $DOUTE); e+=_doute$DOUTE; fi  # D1 compte moins là où une pièce brille (E251)
 [ "$NIVEAU" = 0 ] || e+="@$NIVEAU"; rm -rf "$C/${NOM}_$o/$e/$o" "$C/${NOM}_${o}_b/$e/$o"
 etape reunir "$C/${NOM}_$o/$e/$o/3d/${o}_*_v8.npz" $V reunir $C/${NOM}_$o --tetes "${A[@]}" "${PLUS[@]}"
+if [ -n "${VLM:-}" ]; then  # un grand modèle de vision et langage réunit les pièces (labo.vlm, E255)
+  m="$C/${NOM}_$o/mesures/$ESSAI/$o.pt"; L=(); for k in $(seq 0 $((${VLM_TIRAGES:-3} - 1))); do L+=($X/vlm/t$k)
+    etape planches$k "$X/vlm/t$k/consigne.txt" 1 $P -W ignore -m labo.vlm planches "$m" $T $X/vlm/t$k --trame $Z --tirage $k; done
+  etape reponses "$X/vlm/$VLM/t*.json" ${VLM_TIRAGES:-3} $P -m labo.vlm demander "${L[@]}" --sortie $X/vlm/$VLM --modele $VLM --serveur ${VLM_SERVEUR:-http://localhost:8011/v1}
+  e+=_vlm; rm -rf "$C/${NOM}_$o/$e/$o" "$C/${NOM}_${o}_b/$e/$o"
+  etape decider "$C/${NOM}_$o/$e/$o/3d/${o}_*_v8.npz" $V $P -W ignore -m labo.vlm decider "$m" "$C/${NOM}_$o/$e" --planches "${L[@]}" --reponses $X/vlm/$VLM --trame $Z
+fi
 f=b
 fi
 if [ -n "$BORDS" ]; then etape bords "$C/${NOM}_${o}_b/$e/$o/3d/${o}_*_v8.npz" $V $P -W ignore -m labo.reel.frontieres reprendre "${NOM}_$o:$e" ${NOM}_${o}_b --avis "${B[@]}" --objets $o --photos $T/photos --sans_note --fils 1

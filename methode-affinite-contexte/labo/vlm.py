@@ -4,7 +4,10 @@
         Réunit très prudemment les pièces (part 0,12 du zéro relatif), numérote au hasard celles d'au moins 0,4 % de la surface, et dessine : `vues_<k>.jpg` (l'objet entier, puis les mêmes vues avec contours et numéros)
         et `details_<k>.jpg` (une ligne par pièce : où elle est, puis un gros plan en lumière moyenne, sous trois lampes, et le relief mesuré). `consigne.txt` : la question, la même pour tous. `cle.json` : numéro vers groupe, à ne pas montrer.
         `--sans_matiere` : un témoin. La forme ombrée en gris et les numéros, aucune photo. Un modèle qui répond aussi bien ainsi récite le type d'objet.
-    python -m labo.vlm lire <réponses.json...> : vérifie des réponses (chaque numéro une fois).
+    python -m labo.vlm demander <planches...> --sortie <dossier> [--serveur http://localhost:8011/v1] [--modele qwen]
+        Pose la consigne de chaque dossier à un modèle servi par vLLM, ou par tout serveur qui parle comme lui. Une réponse où un numéro manque est redemandée.
+    python -m labo.vlm decider <mesures.pt> <carte> --planches <dossiers> --reponses <dossier> --trame <dossier>
+        Réunit les groupes prudents d'après la moyenne des tirages, et écrit la carte comme `labo.reunir`. Les pièces trop petites pour être montrées suivent la cote de nos avis.
 
 Pourquoi : nos pièces sont presque parfaites, tout se perd dans leur regroupement (E239). Ces groupes prudents vaudraient 0,93 à 0,99 si chacun prenait sa vraie matière, et il n'y en a que 7 à 32 par objet.
 Aucune vérité n'est lue ici, et rien dans les planches ne nomme l'objet.
@@ -227,6 +230,101 @@ def paires(reponse, n):
     return P
 
 
+
+def demander(a):
+    import base64
+    import urllib.request
+    from concurrent.futures import ThreadPoolExecutor
+
+    a.sortie.mkdir(parents=True, exist_ok=True)
+
+    def un(D):
+        f = a.sortie / f"{D.name}.json"
+        if f.exists():
+            return
+        n, c = len(json.loads((D.parent / f"{D.name}.cle.json").read_text())["numero"]), []
+        for p in sorted(D.glob("vues_*.jpg")) + sorted(D.glob("details_*.jpg")):
+            c += [{"type": "text", "text": p.name}, {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(p.read_bytes()).decode()}}]
+        c.append({"type": "text", "text": (D / "consigne.txt").read_text()})
+        for e in range(a.essais):
+            q = {"model": a.modele, "messages": [{"role": "user", "content": c}], "temperature": 0.6, "top_p": 0.95, "seed": 255 + e, "max_tokens": a.jetons, "chat_template_kwargs": {"enable_thinking": not a.sans_reflexion}}
+            r = urllib.request.Request(f"{a.serveur}/chat/completions", json.dumps(q).encode(), {"Content-Type": "application/json"})
+            try:
+                t = json.load(urllib.request.urlopen(r, timeout=3000))["choices"][0]["message"]["content"] or ""
+                t = t.split("</think>")[-1]
+                j = json.loads(t[t.index("{"):t.rindex("}") + 1])
+                paires(j, n)
+            except (ValueError, KeyError, TypeError, OSError) as x:
+                print(D.name, "refusé", e, repr(x)[:160], flush=True)
+                continue
+            f.write_text(json.dumps(j))
+            print(D.name, n, "pièces", len(j["materials"]), "matières", flush=True)
+            return
+
+    with ThreadPoolExecutor(a.ensemble) as ex:
+        list(ex.map(un, a.planches))
+
+
+def avis(planches, reponses, groupes):
+    """[groupes, groupes] : logit moyen des tirages que deux groupes soient de la même matière. NaN hors des groupes montrés."""
+    L = []
+    for D in planches:
+        f = Path(reponses) / f"{D.name}.json"
+        if not f.exists():
+            continue
+        c = json.loads((D.parent / f"{D.name}.cle.json").read_text())
+        n = len(c["numero"])
+        P = paires(json.loads(f.read_text()), n).clip(0.05, 0.95)
+        k = [c["numero"][str(i + 1)] for i in range(n)]
+        G = np.full((groupes, groupes), np.nan)
+        G[np.ix_(k, k)] = np.log(P / (1 - P))
+        L.append(G)
+    if not L:
+        raise SystemExit("aucune réponse")
+    return np.mean(L, 0)
+
+
+def reunir_par_avis(U, aire):
+    """Lot de chaque groupe : on réunit tant que l'avis moyen entre deux lots, pesé par l'aire, dit plutôt la même matière. Le zéro est celui du modèle, rien ne se règle."""
+    W, lots = aire[:, None] * aire, [[i] for i in range(len(aire))]
+    while len(lots) > 1:
+        x, i, j = max(((W[np.ix_(p, q)] * U[np.ix_(p, q)]).sum() / W[np.ix_(p, q)].sum(), i, j) for i, p in enumerate(lots) for j, q in enumerate(lots) if i < j)
+        if x <= 0:
+            break
+        lots[i] += lots.pop(j)
+    h = np.zeros(len(aire), int)
+    for k, p in enumerate(lots):
+        h[p] = k
+    return h
+
+
+def matieres(M, g, montres, U, trame=None):
+    """Matière de chaque pièce. Les groupes montrés se réunissent par l'avis du modèle, chaque autre pièce rejoint la matière que nos avis lui trouvent la plus proche."""
+    from labo import reunir as R
+
+    n = M["n"].astype(float)
+    lot = reunir_par_avis(U[np.ix_(montres, montres)], np.array([n[g == i].sum() for i in montres]))
+    h = np.full(len(n), -1)
+    for i, k in zip(montres, lot):
+        h[g == i] = k
+    M = R.avec_doute(M, 0.5)
+    T = (R.avec_trame(M, trame, 1) if trame else M)["T"]
+    w = np.maximum(n[:, None] * n, 1e-9)
+    cote = np.stack([T[:, h == k].sum(1) / np.maximum(w[:, h == k].sum(1), 1e-9) for k in range(lot.max() + 1)], 1)
+    return np.where(h >= 0, h, cote.argmax(1))
+
+
+def decider(a):
+    from labo import reunir as R
+
+    M = torch.load(a.mesures, weights_only=False)
+    g, montres = prudents(M, a.trame)
+    for D in a.planches:  # mêmes pièces que celles montrées au modèle
+        assert json.loads((D.parent / f"{D.name}.cle.json").read_text())["groupe"] == g.tolist(), f"{D} : planches d'autres pièces"
+    h = matieres(M, g, montres, avis(a.planches, a.reponses, int(g.max()) + 1), a.trame)
+    print(M["objet"], len(montres), "groupes montrés,", R.ecrire(M, h[M["relais"]], 0, a.carte / M["objet"] / "3d"), "matières", flush=True)
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = p.add_subparsers(dest="faire", required=True)
@@ -237,12 +335,20 @@ if __name__ == "__main__":
     q.add_argument("--trame", type=Path)
     q.add_argument("--tirage", type=int, default=0)
     q.add_argument("--sans_matiere", action="store_true")
-    q = s.add_parser("lire")
-    q.add_argument("reponses", type=Path, nargs="+")
-    q.add_argument("--n", type=int, required=True)
+    q = s.add_parser("demander")
+    q.add_argument("planches", type=Path, nargs="+")
+    q.add_argument("--sortie", type=Path, required=True)
+    q.add_argument("--serveur", default="http://localhost:8011/v1")
+    q.add_argument("--modele", default="qwen")
+    q.add_argument("--essais", type=int, default=4)
+    q.add_argument("--jetons", type=int, default=16000)
+    q.add_argument("--ensemble", type=int, default=8)
+    q.add_argument("--sans_reflexion", action="store_true")
+    q = s.add_parser("decider")
+    q.add_argument("mesures", type=Path)
+    q.add_argument("carte", type=Path)
+    q.add_argument("--planches", type=Path, nargs="+", required=True)
+    q.add_argument("--reponses", type=Path, required=True)
+    q.add_argument("--trame", type=Path)
     a = p.parse_args()
-    if a.faire == "planches":
-        planches(a)
-    else:
-        for f in a.reponses:
-            paires(json.loads(f.read_text()), a.n), print(f, "valable")
+    {"planches": planches, "demander": demander, "decider": decider}[a.faire](a)
