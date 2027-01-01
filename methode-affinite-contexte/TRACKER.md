@@ -5734,7 +5734,13 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 
 - **Question, pour Vulcan** : produire dix fois plus de scènes v8 servirait-il ?
 - **Essai** : la recette exacte de D1c (départ M1, 6 000 pas, graine 3), sur une scène sur huit puis une sur trois, au lieu des 1 680.
-- **Critère, écrit le 2027-01-01 à 03:35 UTC avant le premier pas** : sur les scènes de contrôle jamais apprises, erreur d'aire (1 moins l'aire) des chaussures sous les deux appareils. Si elle baisse d'au moins 10 % de un huitième à un tiers, et encore d'au moins 10 % d'un tiers au tout, plus de scènes vaut le calcul. Sinon non. Les vrais objets sont lus aussi, pour voir si le contrôle les prédit.
+- **Critère, écrit le 2027-01-01 à 03:25 UTC, au moment du premier pas** : sur les scènes de contrôle jamais apprises, erreur d'aire (1 moins l'aire) des chaussures sous les deux appareils. Si elle baisse d'au moins 10 % de un huitième à un tiers, et encore d'au moins 10 % d'un tiers au tout, plus de scènes vaut le calcul. Sinon non. Les vrais objets sont lus aussi, pour voir si le contrôle les prédit.
+
+### E243. Repeindre chaque pièce du même gris, et la relire
+
+- **Idée** : au lieu de corriger la cote après coup (E241), ôter la couleur de la photo elle-même. Chaque pièce a sa base sans reflet. On remplace sa couleur moyenne par un gris de 0,3 dans toutes les photos, et on garde le reflet tel quel, blanc et à sa force. La tête voit alors la trame, le relief et l'éclat, plus la couleur. Elle a appris sur des décors posés de la même façon (`tete_fine.poser_decor`, 15 % des scènes). Les pièces viennent de la version elle-même, sans vérité.
+- **Ce que cela perd** : la couleur du reflet d'un métal, qui fait partie de la matière. On garde donc aussi la lecture ordinaire.
+- **Critère, écrit le 2027-01-01 à 03:30 UTC avant la première cote** : sur quatorze objets puis sur les trente et un, D1c + P9 + P9 repeinte contre D1c + P9, même somme de poids, moyenne de l'ARI lissée sur `part` de 0,30 à 0,42. Adoptée si elle gagne 0,02 au moins, sur plusieurs chaussures, sans perdre plus de 0,02 sur les autres vrais objets.
 
 ## Pièges relevés
 
