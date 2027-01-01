@@ -187,13 +187,14 @@ class Octets(torch.utils.data.Dataset):
 
         if source == "simulee":
             with np.load(x["fichier"]) as z:
+                vraies = z["classes"].tolist() if "classes" in z.files else None  # vraies scènes (`labo.multilum`) : deux morceaux d'une même classe ne disent rien
                 dispo = sorted((k for k in z.files if k[0] == "i" and k[1:].isdigit()), key=lambda k: int(k[1:]))
                 k = int(rng.integers(1, self.images + 1))
                 pris = list(rng.choice(dispo[1:], min(k, len(dispo) - 1), replace=False))
                 if len(pris) == self.images or rng.random() < 0.6:
                     pris = [dispo[0], *pris][: self.images]
                 octets, m = [torch.from_numpy(z[p].copy()) for p in (*pris, dispo[0])], z["m"].astype(np.int32)
-            classes, base = [0, *(1000 + j for j in range(1, int(m.max()) + 1))], [p == dispo[0] for p in pris]
+            classes, base = vraies or [0, *(1000 + j for j in range(1, int(m.max()) + 1))], [p == dispo[0] for p in pris]
         elif source == "realmat":
             from labo.realmat import lire_masques, morceaux
 
@@ -703,7 +704,10 @@ def juger(a):
                 Z, y = z.flatten(1).T.float()[k], e.flatten()[k]
                 s, meme = tete.biais - torch.cdist(Z, Z) ** 2, y[:, None] == y[None]
                 haut = torch.triu(torch.ones_like(meme), 1)
-                m, d = s[meme & haut].cpu().numpy(), s[~meme & haut].cpu().numpy()
+                autre = classes[y][:, None] != classes[y][None]
+                if not (autre & haut).any():
+                    continue
+                m, d = s[meme & haut].cpu().numpy(), s[autre & haut].cpu().numpy()
                 R.append((float(grande), float(petite) if petite is not None else np.nan, aire(-m, -d), m.mean(), d.mean()))
                 S_.append((m, d))
             ce = lambda x: float(np.mean([0.5 * (np.logaddexp(0, -(m - x)).mean() + np.logaddexp(0, d - x).mean()) for m, d in S_]))

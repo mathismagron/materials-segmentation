@@ -5696,6 +5696,23 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 
   Les deux listes d'objets ne sont pas les mêmes, donc les lignes ne se comparent qu'en gros. Mais la conclusion est nette : **l'essentiel du gain vient du zéro, pas du nouveau réseau**. La règle répare aussi la vieille chaîne (hérisson de 0,018 à 0,979). D1 garde deux choses pour lui : `obj_18` (0,990 au lieu de −0,004, aucun zéro ne le sauve dans la chaîne figée) et la simplicité, deux réseaux au lieu de onze. La règle est aussi moins stable sur la chaîne figée : un pli change de règle et `sneakers` y tombe à 0,470.
 
+- **Version H, arrêtée après trois objets, 2027-01-01 à 02:40 UTC** : moyenne de D1c et D1d, et de P9 et P9b, même zéro relatif. `sneakers` 0,724 et `minotaur` 0,849, bords compris, contre 0,766 et 0,956 pour la chaîne figée. Empiler des avis n'aide plus. De même, la somme figée projetée sur les pièces de G et mêlée à elle ne monte le plafond que de 0,892 à 0,902 (treize objets) : tous nos avis se trompent ensemble.
+- **Où sont les fautes** : si chaque pièce prenait sa vraie matière, l'ARI serait de 0,95 à 0,99 partout (`sneakers` 0,984 et 14 matières pures sur 14), sauf `c09a` (0,700) et le dauphin (0,415). **Les pièces sont bonnes. Tout se perd dans leur regroupement.**
+
+### E240. De vraies photos sous plusieurs lampes pour nos têtes : inutile, mesuré avant d'apprendre
+
+- **Idée** : E237 disait que P9 rapproche trop les vraies matières. Lui donner de vraies scènes sous plusieurs lampes, avec des étiquettes sûres.
+- **Deux sources, lues par le même format que nos scènes** : les montages d'objets d'une seule matière d'OpenIllumination (`labo.montages_reels`, neuf objets permis, MARTINE refusée par Dataverse à l'adresse de la machine), et les mille pièces de maison du MIT sous vingt-cinq éclairages (`labo.multilum`, Murmann et al. 2019, CC BY 4.0), dont les classes dessinées donnent des paires sûres.
+- **Règle d'arrêt, écrite le 31 dans `VULCAN.md`** : un lot où P9 fait déjà plus de 0,90 d'aire n'apprend rien.
+- **Mesure, 2027-01-01 à 02:51 UTC** (`labo.tete_fine juger`) :
+
+  | | vues | aire de P9 | aire de P9b | cote dans une matière, entre deux |
+  |---|---|---|---|---|
+  | scènes du MIT, lot de test | 30 | 0,982 | 0,980 | +2,5 et −5,0 |
+  | montages d'OpenIllumination | 150 | 0,983 | 0,982 | +2,4 et −4,4 |
+
+- **Conclusion** : piste fermée en vingt minutes au lieu de six heures de carte. P9 sait déjà séparer de vraies matières franches. Ce qui lui manque est plus fin que ce que ces jeux étiquettent.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).

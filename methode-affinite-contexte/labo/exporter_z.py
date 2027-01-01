@@ -20,6 +20,7 @@ def vecteurs(reseau, cs, essais):
 
 if __name__ == "__main__":
     from labo.apprendre import cadres_de
+    from affinite_contexte.descripteurs import N_CANAUX
     from labo.multi import depuis
 
     p = argparse.ArgumentParser(description=__doc__)
@@ -29,7 +30,7 @@ if __name__ == "__main__":
     p.add_argument("--essais", type=int, default=6)
     p.add_argument("--sauf", default="straw_hat")
     p.add_argument("--faces", type=Path, help="avis visuels que lit ce réseau (`labo.yeux`)")
-    p.add_argument("--sans", type=lambda x: x.split(","), default=[], help="face, jet : lit sans cette porte (E232)")
+    p.add_argument("--sans", type=lambda x: x.split(","), default=[], help="face, jet : lit sans cette porte (E232). couleur : tout l'objet à la même couleur de base (E241)")
     p.add_argument("--echelle", type=float, default=1.0, help="multiplie les descriptions visuelles que lit le réseau (E237)")
     p.add_argument("--vues", type=int, default=0, help="les premières vues seulement")
     a = p.parse_args()
@@ -46,6 +47,8 @@ if __name__ == "__main__":
         else:
             d = torch.load(f, weights_only=False)
         d["e"] = torch.full((len(d["P"]),), -1)
+        if "couleur" in a.sans:  # la couleur de base médiane de l'objet partout. Reflets, relief et formes ne bougent pas
+            d["x"][N_CANAUX:] = d["x"][N_CANAUX:].float().median(1, keepdim=True).values.to(d["x"].dtype)
         cs = cadres_de([d], dev)
         if "jet" in a.sans:
             cs[0].jet = None
