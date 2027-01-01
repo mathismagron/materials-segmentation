@@ -5737,6 +5737,16 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Question, pour Vulcan** : produire dix fois plus de scènes v8 servirait-il ?
 - **Essai** : la recette exacte de D1c (départ M1, 6 000 pas, graine 3), sur une scène sur huit puis une sur trois, au lieu des 1 680.
 - **Critère, écrit le 2027-01-01 à 03:25 UTC, au moment du premier pas** : sur les scènes de contrôle jamais apprises, erreur d'aire (1 moins l'aire) des chaussures sous les deux appareils. Si elle baisse d'au moins 10 % de un huitième à un tiers, et encore d'au moins 10 % d'un tiers au tout, plus de scènes vaut le calcul. Sinon non. Les vrais objets sont lus aussi, pour voir si le contrôle les prédit.
+- **Résultat, 2027-01-01 à 07:02 UTC.** E8 (211 scènes au lieu de 1 680, tout le reste égal) :
+
+  | | E8, un huitième | D1c, tout |
+  |---|---|---|
+  | erreur d'aire, chaussures, `c8a` et `c8b`, premier appareil | 0,055 et 0,033 | 0,041 et 0,028 |
+  | second appareil | 0,076 et 0,053 | 0,054 et 0,041 |
+  | vingt-sept de nos objets, réseau seul, ARI lissé | 0,785 | 0,809 |
+  | **les mêmes, ajouté à P9 (poids 0,6 et 1,4)** | **0,868** | **0,860** |
+
+- **Lecture** : huit fois plus de scènes ôtent 15 à 29 % de l'erreur simulée, et un peu d'erreur au réseau seul, mais **plus rien à la chaîne dès que P9 est à côté**. La version à un tiers, lancée, a été arrêtée : elle ne pouvait plus changer la conclusion. **Produire dix fois plus de scènes pour D1 n'est pas ce qu'il faut lancer sur Vulcan.** Le mur est la tête visuelle.
 
 ### E243. Repeindre chaque pièce du même gris, et la relire
 
@@ -5766,6 +5776,15 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Résultat partiel, 2027-01-01 à 05:50 UTC, de bout en bout.** Sur douze lectures du juge ouvert, G fait 0,909 (pire 0,747), la chaîne figée 0,813 sur onze des mêmes (pire 0,144). Sur les quatre chaussures de `dev3` : 0,907, 0,973, 0,943 et 0,892, contre 0,896, 0,978, 0,863 et 0,788. Mais `sneakers` fait 0,724 (0,766), et les quatre autres vrais objets perdent : `moka_pot` 0,794 (0,863), `minotaur` 0,863 (0,977), `buddha` 0,957 (0,985), `plate` 0,999 (1,000). **Le critère des autres vrais objets est manqué, de 0,053 au lieu de 0,02.**
 - **Cause** : D1c seul lit mal `minotaur` (aire de 0,57 entre ses matières, P9 0,98). Bronze, patine et marbre sont loin de ses scènes de chaussures.
 - **Version G2, réglage décidé à 05:55 UTC sur la note lissée des trente et une lectures, avant bords** : P9 pèse 1,4 et D1c 0,6. Les chaussures ne bougent pas (0,858 contre 0,857), la pire monte (0,633 contre 0,453), et les quatre vrais objets gagnent (0,94 contre 0,87). `obj_18` y perd presque tout (0,14 contre 0,42), car P9 le réunit. De 0,8 et 1,2 à 0,4 et 1,6 la moyenne ne bouge pas (0,820, 0,822, 0,821) : le choix est au milieu d'un palier. Le critère reste celui écrit plus haut.
+- **Duel arrêté à huit chaussures sur douze, 06:20 UTC** : au même zéro relatif, G fait 0,900 et la chaîne figée 0,759 (pire 0,747 contre 0,126). D1c et ses pièces valent donc bien leur place sur le juge.
+- **G2 rejetée, 07:02 UTC.** Sur les quatre vrais objets du critère elle passe (0,939 contre 0,951 pour la figée). Mais sur les quarante objets lus par les deux, G fait 0,876 et 145 matières pures sur 188, G2 0,837 et 140 : elle perd `obj_18` (0,993 à 0,000), la lanterne, la manette et la bottine. Mon critère à quatre objets était trop étroit. La règle de la mission dit « pas plus de 0,02 perdu en moyenne ailleurs », donc sur tous les autres objets : c'est elle qui s'applique, et G sera jugée ainsi quand `dev2` sera entier.
+
+### E245. Réapprendre la tête P9 sur la loi à deux appareils
+
+- **Pourquoi** : P9 porte l'essentiel de la chaîne (E239, E242), et elle est la seule à n'avoir jamais vu la loi v8 : lampes larges, lointaines, rares, en portique, photos 8 bits, même scène sous deux appareils.
+- **Essai** : départ P9, 5 000 pas de la recette de P9 (`labo.tete_fine apprendre --depart`), greffe comprise. La moitié de scènes neuves de la loi v8 (`v9r`, `v9a`, `v9d`, graines 300000 et plus), un huitième de montages de vrais tissus (`rcS`), le reste de photos étiquetées (DMS, DuMaS), pour ne rien oublier. Deux graines si la première passe.
+- **Ce que P9 en fait avant** : aire de 0,947 et 0,936 sur les chaussures de contrôle. C'est plus que 0,90, la limite que je m'étais fixée. Je passe outre pour une raison écrite ici : D1c est dans le même cas (M1 y faisait 0,921) et son gain sur le juge est réel.
+- **Critère, écrit le 2027-01-01 à 07:15 UTC avant le premier pas** : à la place de P9, ou en moyenne avec elle, dans la somme de G, sur les mêmes trente et une lectures et les mêmes pièces, ARI lissé plus haut de 0,02 au moins, sans que les vrais objets perdent. Sinon G reste la version finale.
 
 ## Pièges relevés
 
