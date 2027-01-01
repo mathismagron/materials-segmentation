@@ -17,6 +17,7 @@
 #   PIECES_PAR=D1   découpe les pièces avec ce seul réseau à la place de t13 et de M1, et la première tête de TETES (E238)
 #   VOTE=5   pas de pièces : la partition votée de labo.reel.pile, en tant de tirages.   REFLETS=1   réunit à la fin les groupes au même reflet (labo.reflets)
 #   SANS_ENVERS=1   mesures lues telles quelles, sans retirer l'envers des parois. BORDS vide : contours laissés tels quels. TRAME, CONTACT, SERRE, PIC vides : éteints
+#   GRIS="P9g:P9.pt" SANS_COULEUR="D1g:D1c:P9g"   relit les têtes sur les photos dont chaque pièce est repeinte en gris, puis un réseau sans couleur de base avec ces avis (labo.gris, E243). À nommer dans TETES et BORDS
 #   JETONS=60   mesures avec un jeton par lampe, et le reste sur les lampes proches (labo.jetons, E232)
 #   LAMPES_ANGLE=60 LAMPES_MIN=12   aucune lampe à plus de 60 degrés de la caméra, sauf s'il en reste moins de 12 (affinite_contexte.lecture). Aussi dans l'environnement
 #   Ces deux règles changent toutes les mesures. Le nom de la chaîne et le dossier de travail les portent donc : finale_l60m12/<objet>, cartes/<NOM>_l60m12_<objet>_b
@@ -24,7 +25,7 @@
 #   NOMMER=1   dit seulement le nom entier de la chaîne et son dossier, sans rien lire
 #   A_PART=loin   un même nom d'objet lu sur d'autres photos (autre MATERIALS_SEG_DATA) : dossier de travail et cartes à part, comme pour une règle de lampes
 # Une étape complète ne se refait pas : on compte ses fichiers. Sortie : $S/cartes/<NOM>_<objet>_b/<essai>/<objet>/3d, écrite aussi dans <dossier de la version>/carte.txt une fois finie
-set -u; o=$1; unset SERRE PIC LISSE SOMBRE PIECES_DE PIECES_PAR VOTE REFLETS SANS_ENVERS ZRESEAUX REGLAGES POIDS ZERO TRAME LIT_AVIS; RESEAUX=; LUES=; TETES=; BORDS=; CONTACT=0; NIVEAU=0; . "$2"
+set -u; o=$1; unset GRIS SANS_COULEUR SERRE PIC LISSE SOMBRE PIECES_DE PIECES_PAR VOTE REFLETS SANS_ENVERS ZRESEAUX REGLAGES POIDS ZERO TRAME LIT_AVIS; RESEAUX=; LUES=; TETES=; BORDS=; CONTACT=0; NIVEAU=0; . "$2"
 s=${A_PART:+_$A_PART}  # tout ce qui change les mesures change aussi le nom et le dossier de travail
 case ${JETONS:-0} in 0) unset JETONS;; *) export JETONS; s+=_j$JETONS;; esac
 case ${LAMPES_ANGLE:-0} in 0) unset LAMPES_ANGLE LAMPES_MIN;; *) export LAMPES_ANGLE LAMPES_MIN=${LAMPES_MIN:-12}; s+=_l${LAMPES_ANGLE}m$LAMPES_MIN;; esac
@@ -73,14 +74,20 @@ for r in $RESEAUX; do x=cadres; [ $r != t13 ] || x=e045; G=(); for y in ${LIT_AV
 if [ -z "${ZRESEAUX+x}" ]; then ZRESEAUX=; [ $Y != $X ] || [ -n "${VOTE:-}" ] || ZRESEAUX=${PIECES_PAR:-"t13 M1"}; for x in $BORDS; do x=${x%%:*}; [[ " $RESEAUX " != *" $x "* || " $ZRESEAUX " == *" $x "* ]] || ZRESEAUX+=" $x"; done; fi
 for r in $ZRESEAUX; do G=(); for y in ${LIT_AVIS:-}; do [ ${y%%:*} != $r ] || G=(--faces $T/avis/${y#*:}); done
   etape z$r "$T/z/$r/${o}_*__0.npz" $V $P -m labo.exporter_z $T/refs $T/z/$r --poids $W/reseaux/$r.pt --sauf aucun "${G[@]}"; done  # le découpage et les bords les lisent
-A=(); for x in $TETES; do d=; for y in $(echo ${x#*=} | tr + ' '); do d=$d+$T/avis/$y; done; A+=("${x%%=*}=${d#+}"); done
-B=(); for x in $BORDS; do n=${x%%:*}; [ -d $T/z/$n ] && B+=("$T/z/$n:${x#*:}") || B+=("$T/avis/$n:${x#*:}"); done
+avis_des_tetes() { A=(); local x y d; for x in $TETES; do d=; for y in $(echo ${x#*=} | tr + ' '); do [ -d $X/avis/$y ] && d+=+$X/avis/$y || d+=+$T/avis/$y; done; A+=("${x%%=*}=${d#+}"); done; }; avis_des_tetes
+avis_des_bords() { B=(); local x n d; for x in $BORDS; do n=${x%%:*}; for d in $T/z/$n $X/avis/$n $T/avis/$n; do [ ! -d $d ] || break; done; B+=("$d:${x#*:}"); done; }; avis_des_bords
 # 3. Les pièces
 if [ $Y = $X ] && [ -z "${VOTE:-}" ]; then
 z1=t13; z2=M1; if [ -n "${PIECES_PAR:-}" ]; then z1=$PIECES_PAR; z2=$PIECES_PAR; [ -e $T/lectures/t13 ] || ln -sfn $PIECES_PAR $T/lectures/t13; fi  # un seul réseau tient la place des deux (E238). Le découpage cherche la liste des vues dans `lectures/t13`
 etape masques "$T/masques/${o}_*_base.npz" $V $P -W ignore -m labo.pieces3d masques $T/masques --photos $T/photos --lectures $T/lectures --objets $o
 etape preparer "$X/$o.pt" 1 $P -W ignore -m labo.pieces3d preparer $X --tetes "${A[0]}" --reseaux t13=$T/z/$z1 M1=$T/z/$z2 --photos $T/photos --masques $T/masques --lectures $T/lectures --sans_verite --dev cpu --objets $o
 etape decouper "$X/sortie/$o/3d/${o}_surface.npz" 1 $P -W ignore -m labo.pieces3d decouper $X $W/$REGLES $X/sortie --dev cpu --objets $o
+fi
+if [ -n "${GRIS:-}" ]; then  # les mêmes photos, chaque pièce repeinte du même gris (labo.gris, E243). Ces avis dépendent des pièces : ils se rangent avec la version
+  etape gris "$X/photosG/${o}_*__0.npz" $V $P -W ignore -m labo.gris $Y/sortie $T/photos $X/photosG --objets $o
+  for x in $GRIS; do etape ${x%%:*} "$X/avis/${x%%:*}/${o}_*__0.npz" $V $P -W ignore -m labo.tete_fine decrire $X/photosG $X/avis/${x%%:*} --tete $W/fines/${x#*:} --rasters $T/refs --cote 768-1280 --essais 1; done
+  for x in ${SANS_COULEUR:-}; do IFS=: read -r n r y <<< "$x"; etape $n "$X/avis/$n/${o}_*__0.npz" $V $P -m labo.exporter_z $T/refs $X/avis/$n --poids $W/reseaux/$r.pt --sauf aucun --essais 3 --faces $X/avis/$y --sans couleur; done
+  avis_des_tetes; avis_des_bords
 fi
 if [ -n "${TRAME:-}" ]; then  # la trame des mêmes pièces par les mêmes têtes ne se relit pas
   t=$X/trame; [ $Y = $X ] || [ "$(cat $Y/trame/tetes.txt 2>/dev/null)" != "${TRAME%:*}" ] || t=$Y/trame
@@ -121,6 +128,6 @@ fi
 if [ -n "$BORDS" ]; then etape bords "$C/${NOM}_${o}_b/$e/$o/3d/${o}_*_v8.npz" $V $P -W ignore -m labo.reel.frontieres reprendre "${NOM}_$o:$e" ${NOM}_${o}_b --avis "${B[@]}" --objets $o --photos $T/photos --sans_note --fils 1
 else mkdir -p "$C/${NOM}_${o}_b/$e/$o"; cp -r "$C/${NOM}_$o/$e/$o/3d" "$C/${NOM}_${o}_b/$e/$o/"; fi
 [ $f = b ] || etape reflets "$C/${NOM}_${o}_f/$e/$o/3d/${o}_*_v8.npz" $V $P -W ignore -m labo.reflets "${NOM}_${o}_b:$e" ${NOM}_${o}_f --objets $o --rasters $T/refs --sans_note
-case ${GARDER:-} in "") rm -rf $T/z $X/$o.pt "$C/${NOM}_$o/mesures" "$C/${NOM}N_$o";; pieces) rm -rf $T/z "$C/${NOM}_$o/mesures" "$C/${NOM}N_$o";; esac
+case ${GARDER:-} in "") rm -rf $T/z $X/photosG $X/avis $X/$o.pt "$C/${NOM}_$o/mesures" "$C/${NOM}N_$o";; pieces) rm -rf $T/z "$C/${NOM}_$o/mesures" "$C/${NOM}N_$o";; esac
 echo "$C/${NOM}_${o}_$f/$e/$o/3d" > $X/carte.txt
 echo "$(date +%T) $o fini en $(($(date +%s) - t0)) s : $C/${NOM}_${o}_$f/$e/$o/3d"
