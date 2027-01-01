@@ -6003,6 +6003,18 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
   2. le signal est là si, sur MARTINE et Bonn, l'aire de P15 dépasse celle de P15t de 0,01 au moins, et si la note attendue des cinq vrais objets monte de 0,02
   3. sans le point 2, la recette n'est dite que « prête et sans danger », pas prouvée.
 
+### E255. Un grand modèle de vision et langage comme avis de regroupement
+
+- **Demande du propriétaire, 2027-01-01 vers 18:45 UTC** : nos pièces sont presque parfaites et tout se perd au regroupement. Attaquer cela autrement que par un réglage. Un grand modèle sait ce qu'est un lacet ou une doublure, nos têtes non. E152 n'avait essayé que Qwen3-VL-4B, sur des pièces trop nombreuses.
+- **Préparation** (`labo.vlm`) : les pièces sont d'abord réunies très prudemment (part 0,12 du zéro relatif au lieu de 0,35). Il reste 7 à 32 groupes d'au moins 0,4 % de la surface par objet. **Si chacun prenait sa vraie matière, `sneakers` ferait 0,968, `moka_pot` 0,994, `minotaur` 0,977, les chaussures 0,93 à 0,98.** Seules exceptions : la baleine (0,37) et `c09a` (0,70), que les pièces perdent déjà.
+- **Ce que voit le modèle** : six vues de l'objet, nues puis avec contours et numéros. Une ligne par pièce : où elle est, un gros plan en lumière moyenne, sous trois lampes, et le relief mesuré sans couleur. Numéros tirés au hasard. Rien ne nomme l'objet.
+- **Consigne unique**, dans `labo/vlm.py`, écrite avant toute réponse : notre définition (P1, finitions, usure, tissus et plastiques différents), décider d'après les gros plans, les matières peuvent être inattendues, aucun nombre visé.
+- **Qui répond** : des agents neufs Opus, sans `CLAUDE.md`, sans dépôt, sans notes, sur un dossier au nom neutre. Puis le meilleur modèle ouvert qui tient sur la L40S. Trois tirages par objet : autres numéros, autre ordre des vues. La probabilité qu'un couple soit la même matière est la moyenne des trois.
+- **Objets** : au modèle externe, seulement `sneakers`, `moka_pot`, `plate`, les cinq d'OpenIllumination et les chaussures de Blender (`e01` à `e04`, `s10_sneaker`). Jamais `minotaur`, `buddha`, `Shoe`, ni les chaussures `c`, dont les matières sont mesurées à Bonn : le modèle local seulement. Ni objet fermé, ni chaussure scellée.
+- **Témoin contre la récitation** : les mêmes questions avec la seule forme ombrée en gris, sans photo ni gros plan (`--sans_matiere`). Un modèle qui répond presque aussi bien récite le type d'objet.
+- **Trois lectures des réponses** : le modèle seul (couples à plus d'une chance sur deux), et ajouté à nos avis, logarithme de la cote borné à 3, de poids 1 puis 2. Rien d'autre ne se règle.
+- **Critère, écrit avant la première réponse** : sur les vrais objets de MARTINE et de Bonn, moyenne plus haute que celle de la chaîne figée et que celle de G5 de 0,02 au moins, `sneakers` compris et en hausse, sans perdre plus de 0,02 ni sur les chaussures de synthèse ni sur OpenIllumination. À noter d'abord sur les pièces, puis de bout en bout si cela passe.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).
