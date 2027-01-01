@@ -5904,6 +5904,21 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Lire D1 par ses descriptions moyennées plutôt que par les points de la chaîne, rejeté.** L'aire monte (0,835 à 0,860 sur le réel, 0,836 à 0,856 en synthèse), mais pas les cartes : 0,902 contre 0,883 sur quatre vrais objets, 0,613 contre 0,705 sur trois chaussures difficiles.
 - **Quelle entrée trompe D1 sur le réel ? Aucune en particulier.** Lu sans jetons de lampes, sans avis visuel, sans couleur, sans mesures de reflet ou sans forme, il reste entre 0,84 et 0,86 d'aire sur MARTINE et Bonn. `minotaur` résiste à tous nos réseaux physiques (0,71 à 0,78), quand P9 y fait 0,95.
 
+### E252. P9 et les vrais tissus voisins : elle les sépare déjà
+
+- **Idée, pour attaquer la partie visuelle sur de vraies photos** : `sneakers` confond des tissus blancs. Apprendre sur des montages de vrais tissus que la tête confond, au lieu de tissus pris au hasard (`labo.voisins`, `labo.robocloth monter --voisins`).
+- **Mesure avant d'apprendre, 2027-01-01 à 15:25 UTC.** Cent tissus de contrôle de RoboCloth, jamais appris, tous ramenés au même blanc. Les voisins sont ceux que P9b confond, et c'est P9 qui est notée.
+
+  | Montages, 200 vues | aire de P9 | cote entre deux tissus |
+  |---|---|---|
+  | tissus au hasard | 0,983 | −5,0 |
+  | tissus voisins | 0,951 | −2,8 |
+  | au hasard, lumière continue | 0,976 | −4,6 |
+  | voisins, lumière continue | 0,953 | −2,8 |
+
+- **Deuxième hypothèse, réfutée** : dans nos montages, chaque morceau avait son propre ombrage, et une cassure de lumière annonçait chaque frontière. Avec un seul relief pour tout l'objet (`--continu`), la note ne bouge pas. Ce n'était pas un raccourci.
+- **Conclusion** : au-dessus de 0,90, un lot n'apprend rien. Piste fermée sans apprentissage. Sur `sneakers`, les deux plus grosses fautes sont d'ailleurs un film contre une coque, deux plastiques lisses, et une maille ajourée contre un tissu, pas deux tissus pleins.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).

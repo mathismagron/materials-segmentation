@@ -208,3 +208,18 @@ def test_les_coloris_d_une_etoffe_portent_la_meme_etiquette():
         assert all(len(set(p)) == len(p) for p in q)
         vus += any(len(p) > 1 for p in q)
     assert vus > 30
+
+
+def test_un_montage_de_voisins_prend_les_tissus_confondus():
+    from labo.robocloth import choisir_voisins
+
+    rng = np.random.default_rng(0)
+    cotes = np.full((12, 12), -5.0)
+    cotes[:4, :4] = 2.0  # quatre tissus que la tête confond
+    proche = np.zeros((12, 12), bool)
+    proche[0, 1] = proche[1, 0] = True  # et deux qui sont peut-être le même
+    for _ in range(30):
+        pris = choisir_voisins(rng, proche, cotes, 3, parmi=2)
+        assert len(set(pris)) == 3 and not {0, 1} <= set(pris)
+        if pris[0] < 4:
+            assert sum(p < 4 for p in pris) == 3

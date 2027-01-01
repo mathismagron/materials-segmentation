@@ -362,8 +362,8 @@ def un_tissu(source, mid, globales, sortie, n_photos):
 
 
 def lire_ids(texte, globales):
-    if texte == "train":
-        return globales["train"]
+    if texte in ("train", "controle"):
+        return sorted(globales[texte])
     ids = []
     for bout in texte.split(","):
         a, _, b = bout.partition("-")
@@ -419,6 +419,20 @@ def choisir_tissus(rng, proche, k):
             pris.append(int(i))
         if len(pris) == k:
             break
+    return pris
+
+
+def choisir_voisins(rng, proche, cotes, k, parmi=12):
+    """Un tissu au hasard, puis ceux qu'une tête confond le plus avec lui (`labo.voisins`, E252). `cotes` : ce que la tête dit de chaque couple. Jamais deux tissus que les signatures disent trop proches : ils pourraient être les mêmes."""
+    pris = [int(rng.integers(len(proche)))]
+    while len(pris) < k:
+        c = np.where(proche[pris].any(0), -np.inf, cotes[pris].max(0))
+        c[pris] = -np.inf
+        ordre = np.argsort(-c)[:parmi]
+        ordre = ordre[np.isfinite(c[ordre])]
+        if not len(ordre):
+            break
+        pris.append(int(rng.choice(ordre)))
     return pris
 
 
@@ -604,7 +618,7 @@ def recolorer(x, expo, moyenne, couleur):
     return canaux * couleur.astype(np.float32)
 
 
-def montage(rng, tissus, proche, n_lampes, genres=(BLANCS, ORIGINE), etoffe=None):
+def montage(rng, tissus, proche, n_lampes, genres=(BLANCS, ORIGINE), etoffe=None, cotes=None, continu=False):
     """Un montage : {m, pas, lampes, i0..ik}. `tissus` : liste de fichiers `<id>.npz`. `etoffe` : numéro d'étoffe de chaque tissu, dont les coloris portent alors la même étiquette (`proche` : les couples douteux)."""
     pas = float(rng.uniform(0.2, 0.6))
     cote = int(rng.integers(500, 901))
@@ -612,7 +626,10 @@ def montage(rng, tissus, proche, n_lampes, genres=(BLANCS, ORIGINE), etoffe=None
     pieces = decouper(rng, objet, int(rng.integers(3, 15)))
     n_pieces = int(pieces.max())
     combien = int(rng.integers(2, min(7, max(2, n_pieces), len(proche)) + 1))
-    if etoffe is None:
+    if cotes is not None:
+        choisis = choisir_voisins(rng, proche, cotes, min(combien, 4))
+        dit = np.arange(len(choisis)) if etoffe is None else np.unique(etoffe[choisis], return_inverse=True)[1]
+    elif etoffe is None:
         choisis = choisir_tissus(rng, proche, combien)
         dit = np.arange(len(choisis))
     else:
@@ -640,6 +657,9 @@ def montage(rng, tissus, proche, n_lampes, genres=(BLANCS, ORIGINE), etoffe=None
         return cache[t, nom]
 
     carte, lequel = np.zeros((cote, cote), np.uint8), np.zeros((cote, cote), np.uint8)
+    # un seul relief pour tout l'objet, et une seule direction de trame par tissu : sur un vrai objet la lumière passe d'une matière à l'autre sans cassure (E252). Sinon chaque morceau a les siens, et leur bord se devine
+    partout = normales(rng, pieces > 0) if continu else None
+    sens = rng.uniform(0, 2 * math.pi, k)
     for p in range(n_pieces):
         t = int(matiere[p])
         z, masque = Z[t], pieces == p + 1
@@ -648,11 +668,13 @@ def montage(rng, tissus, proche, n_lampes, genres=(BLANCS, ORIGINE), etoffe=None
         dedans = masque[boite]
         y, x = np.mgrid[boite].astype(np.float32)
         phi, decalage = float(rng.uniform(0, 2 * math.pi)), rng.uniform(0, 2000, 2)
+        if continu and rng.random() < 0.7:
+            phi = float(sens[t])
         lampes, expo = z["lampes"], float(z["expo"])
         moyenne = z["albedo"] * expo
         base = recolorer(plaquer(texture(t, "base"), x, y, phi, decalage), expo, moyenne, teintes[t])
         im[0][boite][dedans] = base[dedans]
-        n = normales(rng, dedans)
+        n = partout[boite] if continu else normales(rng, dedans)
         for j, l in enumerate(L):
             i = choisir_lampe(lampes, l, phi)
             v = recolorer(plaquer(texture(t, f"i{i + 1}"), x, y, phi, decalage), expo, moyenne, teintes[t])
@@ -674,23 +696,23 @@ def montage(rng, tissus, proche, n_lampes, genres=(BLANCS, ORIGINE), etoffe=None
 _LOT = None
 
 
-def _preparer_lot(tissus, proche, etoffe=None):
+def _preparer_lot(tissus, proche, etoffe=None, cotes=None, continu=False):
     global _LOT
     cv2.setNumThreads(1)
-    _LOT = tissus, proche, etoffe
+    _LOT = tissus, proche, etoffe, cotes, continu
 
 
 def _un_montage(tache):
     num, graine, n_lampes, sortie, genres = tache
     chemin = sortie / "lampes" / f"{num:05d}_0.npz"
     if not chemin.exists():
-        paquet = montage(np.random.default_rng((graine, num)), *_LOT[:2], n_lampes, genres, _LOT[2])
+        paquet = montage(np.random.default_rng((graine, num)), *_LOT[:2], n_lampes, genres, _LOT[2], _LOT[3], _LOT[4])
         tmp = chemin.with_suffix(".tmp.npz")
         np.savez(tmp, **paquet)
         tmp.replace(chemin)
 
 
-def monter(dossier, sortie, n=4000, lampes=6, graine=1, fils=12, genres=(BLANCS, ORIGINE), series=None, prefixe="rc"):
+def monter(dossier, sortie, n=4000, lampes=6, graine=1, fils=12, genres=(BLANCS, ORIGINE), series=None, prefixe="rc", voisins=None, continu=False):
     assert n <= 30_000, "numéros de 60000 à 89999"
     tissus = sorted(dossier.glob("[0-9]*.npz"), key=lambda f: int(f.name.split(".")[0]) if f.name.count(".") == 1 else -1)
     tissus = [str(f) for f in tissus if f.name.count(".") == 1]
@@ -709,10 +731,16 @@ def monter(dossier, sortie, n=4000, lampes=6, graine=1, fils=12, genres=(BLANCS,
         e, douteux = etoffes(noms, series)
         etoffe, proche = e.numpy(), douteux.numpy()
         print(len(set(etoffe.tolist())), "étoffes,", int((np.bincount(etoffe) > 1).sum()), "en plusieurs coloris", flush=True)
+    cotes = None
+    if voisins is not None:
+        with np.load(voisins) as z:
+            rang = {int(t): i for i, t in enumerate(z["tissus"])}
+            i = np.array([rang[int(Path(f).stem)] for f in tissus])
+            cotes = z["cotes"][np.ix_(i, i)]
     (sortie / "lampes").mkdir(parents=True, exist_ok=True)
     taches = [(60_000 + i, graine, lampes, sortie, genres) for i in range(n)]
     neuf = multiprocessing.get_context("spawn")  # un processus recopié après les fils d'OpenCV peut se bloquer
-    with ProcessPoolExecutor(fils, mp_context=neuf, initializer=_preparer_lot, initargs=(tissus, proche, etoffe)) as ex:
+    with ProcessPoolExecutor(fils, mp_context=neuf, initializer=_preparer_lot, initargs=(tissus, proche, etoffe, cotes, continu)) as ex:
         for i, _ in enumerate(ex.map(_un_montage, taches, chunksize=4), 1):
             if i % 200 == 0:
                 print(i, "sur", n, flush=True)
@@ -739,7 +767,9 @@ def principal(argv=None):
     m.add_argument("--origine", type=float, default=ORIGINE, help="part des montages aux vraies couleurs des tissus. Le reste : une petite palette partagée")
     m.add_argument("--series", type=lambda f: json.loads(Path(f).read_text(encoding="utf-8")), help="séries de coloris (`resultats/series_coloris.json`) : les coloris d'une étoffe portent la même étiquette (E165)")
     m.add_argument("--prefixe", default="rc", help="`rcc` pour les tissus de contrôle")
-    m.set_defaults(faire=lambda a: monter(a.dossier, a.sortie, a.n, a.lampes, a.graine, a.fils, (a.blancs, a.origine), a.series, a.prefixe))
+    m.add_argument("--continu", action="store_true", help="un seul relief et un seul ombrage pour tout l'objet, sans cassure aux bords des morceaux (E252)")
+    m.add_argument("--voisins", type=Path, help="table de `labo.voisins` : chaque montage réunit des tissus que cette tête confond (E252)")
+    m.set_defaults(faire=lambda a: monter(a.dossier, a.sortie, a.n, a.lampes, a.graine, a.fils, (a.blancs, a.origine), a.series, a.prefixe, a.voisins, a.continu))
     a = p.parse_args(argv)
     a.faire(a)
 
