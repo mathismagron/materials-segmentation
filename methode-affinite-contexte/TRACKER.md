@@ -5786,6 +5786,12 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Ce que P9 en fait avant** : aire de 0,947 et 0,936 sur les chaussures de contrôle. C'est plus que 0,90, la limite que je m'étais fixée. Je passe outre pour une raison écrite ici : D1c est dans le même cas (M1 y faisait 0,921) et son gain sur le juge est réel.
 - **Critère, écrit le 2027-01-01 à 07:15 UTC avant le premier pas** : à la place de P9, ou en moyenne avec elle, dans la somme de G, sur les mêmes trente et une lectures et les mêmes pièces, ARI lissé plus haut de 0,02 au moins, sans que les vrais objets perdent. Sinon G reste la version finale.
 
+### E246. Rendre à la version G les deux règles de la chaîne figée
+
+- **Constat, 2027-01-01 à 07:45 UTC.** Sur vingt-trois autres objets lus de bout en bout, G fait 0,915 et la chaîne figée 0,948 : **0,033 de moins, au-delà des 0,02 permis.** Presque tout vient de coupures : théière (0,783 pour 0,974), jeep (0,791 pour 1,000), perceuse (0,788 pour 0,992), sac (0,703 pour 0,877), `minotaur`, `moka_pot`. La lanterne gagne (0,837 pour 0,542).
+- **Ce qui manque à G** : en simplifiant, j'avais retiré l'épreuve du décor serrée (`SERRE=0.10`, E198), qui réunit deux teintes au même reflet, et le veto de la couleur du miroir entre métaux (`PIC=1`, E201). Ces deux règles ne lisent ni vérité ni réseau.
+- **Critère, écrit à 07:50 UTC avant la première carte** : G3 = G et ces deux règles, mêmes pièces. Elle remplace G si la moyenne des autres objets revient à moins de 0,02 de la chaîne figée, et si celle des chaussures ne baisse pas de plus de 0,005.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).
