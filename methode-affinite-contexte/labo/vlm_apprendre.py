@@ -2,7 +2,7 @@
 
     python -m labo.vlm_apprendre voir <liste.json> <sortie> [--combien 4]                     quelques exemples, à regarder
     python -m labo.vlm_apprendre apprendre <liste.json> <sortie> --modele <dossier> [--pas 1500]
-    python -m labo.vlm_apprendre repondre <planches...> --sortie <dossier> --modele <dossier> [--adapteur <dossier>] [--tirages 16]
+    python -m labo.vlm_apprendre repondre <planches...> --sortie <dossier> --modele base|appris [--tirages 16]              par un serveur : cluster/vlm_servir.sh qwen3vl8
 
 Pourquoi : un modèle fort (Opus) regroupe bien nos pièces, les modèles ouverts bien moins (E255). Ils voient, mais ils ne savent pas quelle question on leur pose. Ici ils apprennent notre définition.
 Un exemple : une vue d'une scène simulée, découpée en pièces par matière et par couleur, aux mêmes planches que `labo.vlm`. Les pièces sont recoloriées au hasard, avec des couleurs partagées entre matières :
@@ -188,10 +188,10 @@ def ouvrir(modele):
 def apprendre(a):
     import time
 
-    from peft import LoraConfig, get_peft_model
+    from peft import LoraConfig, PeftModel, get_peft_model
 
     proc, M = ouvrir(a.modele)
-    M = get_peft_model(M, LoraConfig(r=a.rang, lora_alpha=2 * a.rang, lora_dropout=0.05, target_modules=r".*language_model.*\.(q_proj|k_proj|v_proj|o_proj|up_proj|down_proj|gate_proj)"))
+    M = PeftModel.from_pretrained(M, a.depart, is_trainable=True) if a.depart else get_peft_model(M, LoraConfig(r=a.rang, lora_alpha=2 * a.rang, lora_dropout=0.05, target_modules=r".*language_model.*\.(q_proj|k_proj|v_proj|o_proj|up_proj|down_proj|gate_proj)"))
     M.print_trainable_parameters()
     M.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     M.enable_input_require_grads()
@@ -222,32 +222,42 @@ def apprendre(a):
                 M.save_pretrained(a.sortie)
 
 
-@torch.no_grad()
-def repondre(a):
-    proc, M = ouvrir(a.modele)
-    if a.adapteur:
-        from peft import PeftModel
+def probabilites(textes, n):
+    """Cote [n, n] que deux pièces aient la même lettre, d'après les réponses lisibles, ou rien."""
+    R = [x for x in (lire_ligne(t, n) for t in textes) if x]
+    if not R:
+        return None, 0
+    R = np.array([[LETTRES.index(c) for c in x] for x in R])
+    q = ((R[:, :, None] == R[:, None]).sum(0) + 0.5) / (len(R) + 1)
+    return np.log(q / (1 - q)), len(R)
 
-        M = PeftModel.from_pretrained(M, a.adapteur).merge_and_unload()
-    M.eval()
+
+def repondre(a):
+    """Par un serveur vLLM : les tirages d'un objet partagent la lecture de ses images."""
+    import urllib.request
+    from concurrent.futures import ThreadPoolExecutor
+
+    from labo.vlm import en_ligne
+
     a.sortie.mkdir(parents=True, exist_ok=True)
-    for D in a.planches:
+
+    def un(D):
         f, n = a.sortie / f"{D.name}.npz", len(json.loads((D.parent / f"{D.name}.cle.json").read_text())["numero"])
         if f.exists() or n < 2:
-            continue
-        images = [Image.open(x).convert("RGB") for x in (*sorted(D.glob("vues_*.jpg")), *sorted(D.glob("details_*.jpg")))]
-        e = proc.apply_chat_template(conversation(images, question(n)), add_generation_prompt=True, tokenize=True, return_dict=True, return_tensors="pt").to("cuda")
-        torch.manual_seed(0)
-        y = M.generate(**e, do_sample=True, temperature=1.0, top_p=1.0, top_k=0, max_new_tokens=8 * n + 20, num_return_sequences=a.tirages)
-        R = [x for x in (lire_ligne(t, n) for t in proc.batch_decode(y[:, e["input_ids"].shape[1]:], skip_special_tokens=True)) if x]
-        if not R:
-            print(D.name, "aucune réponse lisible", flush=True)
-            continue
-        R = np.array([[LETTRES.index(c) for c in x] for x in R])
-        q = ((R[:, :, None] == R[:, None]).sum(0) + 0.5) / (len(R) + 1)
-        c = np.log(q / (1 - q))
+            return
+        c = [*({"type": "image_url", "image_url": {"url": en_ligne(x)}} for x in (*sorted(D.glob("vues_*.jpg")), *sorted(D.glob("details_*.jpg")))), {"type": "text", "text": question(n)}]
+        q = {"model": a.modele, "messages": [{"role": "user", "content": c}], "temperature": 1.0, "top_p": 1.0, "n": a.tirages, "seed": 0, "max_tokens": 8 * n + 20}
+        r = urllib.request.Request(f"{a.serveur}/chat/completions", json.dumps(q).encode(), {"Content-Type": "application/json"})
+        t = [x["message"]["content"] or "" for x in json.load(urllib.request.urlopen(r, timeout=900))["choices"]]
+        c, lus = probabilites(t, n)
+        if c is None:
+            print(D.name, "aucune réponse lisible :", repr(t[0][:120]), flush=True)
+            return
         np.savez(f, memes=c, differents=-c)
-        print(D.name, n, "pièces", len(R), "réponses,", len(set(R[0])), "matières dans la première", flush=True)
+        print(D.name, n, "pièces", lus, "réponses :", t[0][:150], flush=True)
+
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(un, a.planches))
 
 
 def voir(a):
@@ -271,6 +281,7 @@ if __name__ == "__main__":
     q.add_argument("liste", type=Path)
     q.add_argument("sortie", type=Path)
     q.add_argument("--modele", required=True)
+    q.add_argument("--depart", type=Path, help="un adaptateur à prolonger")
     q.add_argument("--pas", type=int, default=1500)
     q.add_argument("--lot", type=int, default=4)
     q.add_argument("--taux", type=float, default=1e-4)
@@ -280,8 +291,8 @@ if __name__ == "__main__":
     q = s.add_parser("repondre")
     q.add_argument("planches", type=Path, nargs="+")
     q.add_argument("--sortie", type=Path, required=True)
-    q.add_argument("--modele", required=True)
-    q.add_argument("--adapteur", type=Path)
+    q.add_argument("--serveur", default="http://localhost:8011/v1")
+    q.add_argument("--modele", required=True, help="nom servi : `base` pour le témoin, `appris` pour l'adaptateur (cluster/vlm_servir.sh qwen3vl8)")
     q.add_argument("--tirages", type=int, default=16)
     a = p.parse_args()
     {"voir": voir, "apprendre": apprendre, "repondre": repondre}[a.faire](a)

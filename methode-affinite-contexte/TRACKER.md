@@ -6067,6 +6067,19 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Témoin** : le même modèle, la même question, sans apprentissage.
 - **Rien de réel, aucun objet de développement ni de juge à l'apprentissage.**
 - **Critère, écrit le 2027-01-01 à 21:12 UTC, avant le premier pas** : (1) signal : aire des couples de pièces plus haute que celle du témoin de 0,05 au moins, à la fois sur les vrais objets et sur les chaussures. (2) utile : ajouté à nos avis avec le poids 2, il fait gagner 0,02 aux vrais objets sur G5 sans perdre plus de 0,02 sur les chaussures ni sur OpenIllumination. Le premier seul suffit à le proposer pour Vulcan, avec un modèle plus grand.
+- **Résultat, 330 pas, 1 320 exemples, 88 minutes d'une L40S.** Aire des couples de pièces, et note du modèle seul, trois jeux de planches, seize réponses chacun :
+
+| | aire, sans apprentissage | aire, après | seul, sans | seul, après |
+|---|---|---|---|---|
+| vrais objets (5) | 0,608 | **0,813** | 0,200 | **0,897** |
+| dont `sneakers` | 0,574 | 0,690 | 0,000 | **0,856** |
+| OpenIllumination (5) | 0,585 | **0,786** | 0,200 | 0,588 |
+| chaussures (12) | 0,611 | **0,762** | 0,322 | 0,741 |
+| objets sans sens (7) | 0,526 | **0,853** | 0,075 | 0,450 |
+
+- **Critère 1, signal : rempli largement** (+0,205 et +0,151, il fallait 0,05). Aucun objet réel n'a servi. Le témoin, lui, réunit tout. Seul sur `sneakers`, ce modèle de 8 milliards fait mieux que les trois grands modèles ouverts tels quels (0,70 au mieux), et moins bien qu'Opus (0,92).
+- **Critère 2, utile : manqué.** Ajouté à nos avis avec le poids 2, les vrais objets font 0,912 contre 0,908, et les chaussures perdent 0,09. Il coupe trop : 11 à 16 matières là où il y en a 4 à 9.
+- **Suite, écrite à 22:55 UTC avant de la lancer** : la même recette prolongée de 560 pas depuis ce point, autre graine d'exemples. Question : manque-t-il seulement des exemples ? Oui si l'aire des chaussures gagne encore 0,03 sans que les vrais objets passent sous 0,80.
 
 ## Pièges relevés
 

@@ -72,8 +72,9 @@ export VLM_ENV=$SCRATCH/vlm_env MODELE=$S/modeles/qwen3vl8 LISTE=$S/fine/v10.lis
 NOM=essai PAS=20 sbatch --time=00:20:00 cluster/vlm_apprendre.sbatch
 for g in 1 2 3; do NOM=A8_$g GRAINE=$g sbatch cluster/vlm_apprendre.sbatch; done
 # répondre : d'abord sans adaptateur, c'est le témoin. Planches : labo.vlm planches, ou l'étape `planches` de labo/reel/chaine.sh avec chaine_G6.env
-python -m labo.vlm_apprendre repondre $S/vlm/* --sortie $S/vlm_rep/temoin --modele $MODELE
-python -m labo.vlm_apprendre repondre $S/vlm/* --sortie $S/vlm_rep/A8_1 --modele $MODELE --adapteur $S/vlm_poids/A8_1
+ADAPTEUR=$S/vlm_poids/A8_1 bash cluster/vlm_servir.sh qwen3vl8 $MODELE &      # dans l'environnement de vLLM, sur un noeud de calcul
+python -m labo.vlm_apprendre repondre $S/vlm/????????/ --sortie $S/vlm_rep/temoin --modele base
+python -m labo.vlm_apprendre repondre $S/vlm/????????/ --sortie $S/vlm_rep/A8_1 --modele appris
 ```
 
 ### La recette de D1, si l'on veut refaire l'avis physique
