@@ -5880,7 +5880,7 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
   0,5 est la moitié, pas un réglage fin. Entre 0,3 et 0,5 tout est dans le bruit.
 - **Critère, écrit le 2027-01-01 à 11:22 UTC avant la première carte** : G5 = G4 et ce doute, de bout en bout. Elle devient la version conseillée sur de vraies photos si les cinq vrais objets gagnent 0,02 au moins sur G4, et si ni les chaussures de synthèse ouvertes ni les objets d'OpenIllumination ne perdent plus de 0,02. La perte sur les autres rendus sera donnée telle quelle.
 - **Chaussures scellées** : aucune de leurs notes n'a encore été calculée. G5 est figée par le commit de cette fiche et s'ajoute aux versions qui les lisent, avant l'ouverture. Rien ne sera réglé après.
-- **Résultat de bout en bout, 2027-01-01 à 12:25 UTC. Critère manqué de peu, des deux côtés.** Toutes les notes viennent de lectures complètes de cette nuit, sauf celles de la chaîne figée sur sept chaussures et quatre peluches, lues la veille.
+- **Résultat de bout en bout, 2027-01-01 à 12:16 UTC. Critère manqué de peu, des deux côtés.** Toutes les notes viennent de lectures complètes de cette nuit, sauf celles de la chaîne figée sur sept chaussures et quatre peluches, lues la veille.
 
   | | G5 | G4 | chaîne figée | t13 |
   |---|---|---|---|---|
