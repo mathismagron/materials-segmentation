@@ -1,7 +1,7 @@
 """Entraînement du labo : scènes tracées par Cycles et scènes du simulateur, avec un ou plusieurs cadres par scène (`multi.py`).
 
 python -m labo.apprendre <sortie> --depart poids.pt --minutes 45 --traces dossier --part_trace 0.7 [--globales 8] [--plan 0.3,0.35,0.2,0.15]
-Reprend son état s'il existe. Les scènes tracées de numéro 90000 et plus servent au contrôle, jamais à l'entraînement.
+Reprend son état s'il existe. Les scènes tracées de numéro 90000 à 99999 servent au contrôle, jamais à l'entraînement.
 `--plus [noms] --p_sans_plus 0.25` : lit aussi les mesures de `mesures2` écrites dans les fichiers de scènes.
 `--faces <dossiers>` : lit aussi le relief de face de `labo.face` (E101), un dossier par dossier de `--traces`, dans le même ordre.
 """
@@ -176,7 +176,7 @@ class Traces:
         for d in self.dossiers:
             for f in d.glob("*_*.pt"):
                 n = int(f.stem.split("_")[0])
-                if n < CONTROLE:
+                if not CONTROLE <= n < CONTROLE + 10_000:  # les scènes de contrôle, jamais apprises
                     s.setdefault((d.name, n, d), []).append(f)  # le nom d'abord : l'ordre des tirages ne change pas. Le dossier : deux lots de même nom ne se mêlent pas
         self.scenes = [sorted(v) for _, v in sorted(s.items())]
         if self.max:

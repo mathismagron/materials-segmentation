@@ -2,7 +2,7 @@
 
 python -m labo.sim2.produire <sortie> --graines 0-999 [--refs 4] [--loi v2] [--part_tour 0.5] [--coeurs 14] [--spp 128,96] [--brut 20]
 Écrit `<sortie>/rasters/<n>_<ref>.pt`, au format que lit `labo.apprendre`, `<sortie>/recettes.jsonl` (une ligne par scène, assez pour la refaire) et, pour les `--brut` premières scènes,
-`<sortie>/brut/<n>.npz` : les mesures avant tout descripteur (`stockage.py`). Numéros : 90000 et plus servent au contrôle, avec des modèles 3D à part.
+`<sortie>/brut/<n>.npz` : les mesures avant tout descripteur (`stockage.py`). Numéros : 90000 à 99999 servent au contrôle, avec des modèles 3D à part.
 """
 
 import argparse
@@ -44,7 +44,7 @@ def _ouvrier(entree, sortie, racine, part_tour=0.0, loi="v1"):
     while (x := entree.get()) is not None:
         n, famille, jumeau = x
         t = time.time()
-        c = n >= 90000
+        c = 90000 <= n < 100000  # une graine plus haute apprend : sans cette borne, elle prenait les modèles 3D du contrôle (E249)
         try:
             res[c] = res.get(c) or Ressources(racine, controle=c)
             desc, geo = fabriquer(n, res[c], famille, jumeau, fait_le_tour(n, part_tour), loi)
