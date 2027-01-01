@@ -5837,6 +5837,27 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Défaut trouvé au lancement, 10:50 UTC.** Les graines de 90000 et plus étaient réservées au contrôle. Les lots neufs, graines 300000 et plus, prenaient donc leurs modèles 3D dans la réserve de contrôle, et l'apprentissage refusait de les tirer. Corrigé dans `labo.apprendre` et `labo.sim2.produire` : la réserve va de 90000 à 99999. Le plan pour Vulcan, graines 200000 et plus, serait tombé dans le même trou. Conséquence : P14 (E245) et les deux bras d'ici ont appris sur les modèles du contrôle, 212 formes différentes pour 260 scènes dans `v10r`. Cela ne change pas la comparaison des deux bras, mais interdit de les juger sur `c8a` et `c8b`.
 - **Critère, écrit le 2027-01-01 à 09:12 UTC avant la fin des scènes** : à la place de D1c dans G4, sur les mêmes pièces, ARI lissé des chaussures ouvertes plus haut que le bras témoin de 0,02 au moins, et pas plus de 0,02 perdu sur les autres objets. Une seconde graine si c'est tenu.
 
+### E250. Pourquoi les avis groupent mal les vraies matières : la moyenne des vues efface le contraste
+
+- **Question, posée par le propriétaire le 2027-01-01** : sur de vraies photos, pourquoi les avis regroupent-ils mal les pièces ? Le but est de garder le gain des chaussures de synthèse sans perdre sur le réel.
+- **Où est l'écart, 10:58 UTC** (pièces de G, P9 seule) : entre deux matières différentes, la cote médiane est de +0,8 à +1,5 sur nos neuf vrais objets, même de couleurs franchement différentes, contre −0,9 à −1,8 sur les rendus. Dans une même matière elle est pareille (+2,6 et +2,3). **Sur le réel, le défaut principal n'est pas de couper, c'est de trop rapprocher.**
+- **Première hypothèse, réfutée** : le contexte d'un seul objet rendrait tout semblable. Chaque matière relue seule, le reste masqué en gris (`iso.py`, diagnostic avec la vérité) : la séparation s'effondre partout (aire de 0,96 à 0,87 sur `minotaur`, de 0,98 à 0,88 sur `sneakers`). Le contexte aide.
+- **Ce que ce test a montré sans le chercher** : dans une même photo, P9 sépare bien (`moka_pot` −2,7, `sneakers` −2,5). Entre pièces, sur toutes les vues, il reste +0,3 et −0,4. La chaîne moyenne d'abord la description d'un point sur ses vues, puis compare. Or une description se lit par rapport au reste de sa photo.
+- **Mesure, 11:10 UTC**, couples de pièces vues ensemble, aire sous la courbe :
+
+  | | vues mêlées, comme la chaîne | comparées dans chaque photo, puis moyennées |
+  |---|---|---|
+  | `sneakers` | 0,831 | **0,880** |
+  | `minotaur` | 0,917 | **0,940** |
+  | baleine | 0,827 | **0,879** |
+  | `buddha`, `moka_pot`, `obj_18`, hérisson | 0,878, 0,908, 0,843, 0,661 | 0,897, 0,914, 0,854, 0,667 |
+  | champignon | **0,817** | 0,803 |
+  | chaussures de synthèse | 0,885 | **0,909** |
+  | autres rendus | 0,859 | **0,889** |
+
+- **Réparation** : la cote de P9 entre deux pièces se calcule dans chaque photo qui montre les deux, puis se moyenne. 75 à 99 % des couples se voient ensemble. Les autres gardent l'ancienne cote, moins l'écart médian de l'objet entre les deux façons. Aucun apprentissage, aucune vérité.
+- **Critère, écrit avant la première réunion** : dans G4, mêmes pièces, même règle de niveau, note lissée sur `part`. Retenue si `sneakers` et les quatre autres vrais objets gagnent ensemble 0,02 au moins, sans que les chaussures de synthèse perdent plus de 0,02. Les scellées ne servent pas à en décider.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).
