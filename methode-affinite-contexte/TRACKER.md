@@ -5874,6 +5874,17 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Place** : c'est un essai pour la suite, sur Vulcan. **Il ne peut pas changer la version finale G4, figée avant lui**, ni être lu sur les chaussures scellées.
 - **Défaut trouvé au lancement, 10:50 UTC.** Les graines de 90000 et plus étaient réservées au contrôle. Les lots neufs, graines 300000 et plus, prenaient donc leurs modèles 3D dans la réserve de contrôle, et l'apprentissage refusait de les tirer. Corrigé dans `labo.apprendre` et `labo.sim2.produire` : la réserve va de 90000 à 99999. Le plan pour Vulcan, graines 200000 et plus, serait tombé dans le même trou. Conséquence : P14 (E245) et les deux bras d'ici ont appris sur les modèles du contrôle, 212 formes différentes pour 260 scènes dans `v10r`. Cela ne change pas la comparaison des deux bras, mais interdit de les juger sur `c8a` et `c8b`.
 - **Critère, écrit le 2027-01-01 à 09:12 UTC avant la fin des scènes** : à la place de D1c dans G4, sur les mêmes pièces, ARI lissé des chaussures ouvertes plus haut que le bras témoin de 0,02 au moins, et pas plus de 0,02 perdu sur les autres objets. Une seconde graine si c'est tenu.
+- **Résultat de la première graine, 2027-01-01 à 16:10 UTC. Critère manqué.** Trente-deux objets ouverts, pièces de G, chaîne complète sans les bords, note attendue :
+
+  | | D1c (1 680 scènes) | témoin, 595 scènes | **bras gris, mêmes 595 scènes** |
+  |---|---|---|---|
+  | dix-huit chaussures | 0,871 | 0,862 | 0,864 |
+  | cinq vrais objets | 0,842 | 0,820 | 0,791 |
+  | les mêmes, avec le doute d'E251 | 0,906 | 0,929 | 0,924 |
+  | quatre objets d'OpenIllumination | 0,604 | 0,541 | **0,716** |
+  | cinq autres rendus | 0,815 | 0,895 | 0,892 |
+
+  Sur les chaussures le bras gris ne gagne que 0,002, il fallait 0,02. Le gain sur OpenIllumination vient de `obj_18` seul (0,197 à 0,987), et le champignon y perd. Une seconde graine des deux bras est lancée, parce que cet objet bascule facilement d'une graine à l'autre.
 
 ### E250. Pourquoi les avis groupent mal les vraies matières : deux hypothèses réfutées
 
