@@ -5880,6 +5880,26 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
   0,5 est la moitié, pas un réglage fin. Entre 0,3 et 0,5 tout est dans le bruit.
 - **Critère, écrit le 2027-01-01 à 11:22 UTC avant la première carte** : G5 = G4 et ce doute, de bout en bout. Elle devient la version conseillée sur de vraies photos si les cinq vrais objets gagnent 0,02 au moins sur G4, et si ni les chaussures de synthèse ouvertes ni les objets d'OpenIllumination ne perdent plus de 0,02. La perte sur les autres rendus sera donnée telle quelle.
 - **Chaussures scellées** : aucune de leurs notes n'a encore été calculée. G5 est figée par le commit de cette fiche et s'ajoute aux versions qui les lisent, avant l'ouverture. Rien ne sera réglé après.
+- **Résultat de bout en bout, 2027-01-01 à 12:25 UTC. Critère manqué de peu, des deux côtés.** Toutes les notes viennent de lectures complètes de cette nuit, sauf celles de la chaîne figée sur sept chaussures et quatre peluches, lues la veille.
+
+  | | G5 | G4 | chaîne figée | t13 |
+  |---|---|---|---|---|
+  | `sneakers` | 0,707 | 0,723 | **0,745** | 0,522 |
+  | `moka_pot` | 0,885 | 0,804 | **0,989** | 0,914 |
+  | `minotaur` | **0,971** | 0,863 | 0,966 | 0,112 |
+  | `buddha` | 0,983 | 0,957 | 0,985 | 0,930 |
+  | `plate` | 1,000 | 0,999 | 1,000 | 1,000 |
+  | **cinq vrais objets** | 0,909 | 0,869 | **0,937** | 0,696 |
+  | **dix-sept chaussures de synthèse** | 0,885 | **0,907** | 0,829 | 0,728 |
+  | pire chaussure | 0,619 | **0,747** | 0,144 | 0,136 |
+  | **cinq objets d'OpenIllumination** | **0,721** | **0,721** | 0,404 | non lu en entier |
+
+  G5 gagne 0,040 sur les vrais objets, il fallait 0,02. Mais elle perd 0,022 sur les chaussures de synthèse, et il fallait 0,02 au plus. La note attendue n'annonçait que 0,006.
+- **Le bruit, mesuré sans le vouloir** : la même chaîne figée, relue deux fois des photos à la carte, donne 0,863 puis 0,989 sur `moka_pot`, et 0,766 puis 0,745 sur `sneakers`. **Sur cinq objets, un écart de 0,03 entre deux versions ne prouve rien.** G5 et la chaîne figée ne se départagent donc pas sur le réel.
+- **Quelle version conseiller :**
+  - **photos prises comme MARTINE ou Bonn, lampes du côté de la caméra : la chaîne figée `chaine_p9zq`.** Elle est devant sur la moyenne réelle et sur `sneakers`, la seule vraie chaussure, et rien ne prouve qu'une autre fasse mieux.
+  - **lampes tout autour de l'objet : G4 ou G5**, qui y font 0,72 contre 0,40. C'est le cas d'OLATverse.
+  - **si le temps de calcul compte** : G5, trois à cinq fois plus rapide, sans perte prouvée sur le réel.
 
 ## Pièges relevés
 
