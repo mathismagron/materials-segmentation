@@ -1,0 +1,1 @@
+{"materials": [{"pieces": [1, 2, 3, 4], "what": "smooth, slightly glossy uniform plastic/painted faceted shell in several colours", "confidence": 0.85}], "doubts": [{"a": 1, "b": 4, "same_probability": 0.85}, {"a": 1, "b": 3, "same_probability": 0.86}, {"a": 1, "b": 2, "same_probability": 0.95}, {"a": 3, "b": 4, "same_probability": 0.92}]}

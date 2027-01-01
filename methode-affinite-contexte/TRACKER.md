@@ -6043,6 +6043,23 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 
 - **Ce que cela dit** : la réflexion est indispensable, et voir l'objet entier aussi. Une question par couple, que la littérature conseille, échoue ici : le modèle répond presque toujours « pareil ». Faire voter plusieurs modèles ouverts porte les autres appareils de 0,663 à 0,75 avec nos avis, mais ne fait rien pour les chaussures. **Aucun modèle ouvert tel quel ne remplit le critère.**
 
+- **Résultat de bout en bout, version G6o** (`chaine_G6o.env` : G5 et l'avis plafonné d'Opus, poids 2, des photos à la carte, une commande). ARI :
+
+| Objet | chaîne figée | G5 | G6o | matières pures, G5 puis G6o |
+|---|---|---|---|---|
+| **`sneakers`** | 0,745 | 0,707 | **0,838** | 6 puis 11 sur 14 |
+| `moka_pot` | **0,989** | 0,885 | 0,807 | 2 puis 3 sur 3 |
+| `plate` | 1,000 | 1,000 | 0,998 | 1 sur 1 |
+| OpenIllumination (5) | 0,404 | 0,721 | **0,767** | 7 puis 8 sur 13 |
+| chaussures `e01` à `e04` | | 0,914 | **0,937** | 21 puis 22 sur 24 |
+| objets sans sens (8) | | 0,947 | **0,974** | 14 puis 17 sur 18 |
+
+  **Seconde graine, trois tirages neufs** (autres numéros, autre ordre des vues) : `sneakers` 0,820 et 9 matières pures, `moka_pot` 0,807, les quatre chaussures 0,937. Sur les pièces : vrais objets 0,927 après 0,925, OpenIllumination 0,790 après 0,795.
+
+  Contours de `sneakers` à 0,5 mm : F de 0,699 à 0,771, puis 0,759. `minotaur`, `buddha` et les chaussures `c` n'ont pas cette note : leurs images ne sortent pas d'ici. `s10_sneaker` n'a pas été relu, ses photos n'étaient plus sur la machine.
+- **Verdict, face au critère écrit.** `sneakers` gagne 0,12 sur G5 et 0,08 sur la chaîne figée en moyenne des deux graines, bien au-delà du bruit. Rien ne perd plus de 0,02 sur les chaussures ni sur OpenIllumination. **Mais la moyenne des vrais objets ne passe pas la chaîne figée**, à cause de `moka_pot`, et deux des cinq vrais objets n'ont pas pu être lus. **Le critère n'est donc pas rempli en entier.**
+- **Les couples qui restent faux** : sur `sneakers`, la maille de doublure et le film plastique restent coupés, et le tissu de semelle part avec la maille. Sur `moka_pot`, l'aluminium poli et l'aluminium brossé. Opus les réunit (0,989 seul), mais nos mesures les séparent nettement et gardent le dernier mot : c'est le prix du plafond. Sur `s03_croisement`, c'est l'inverse : Opus réunit un mat et un satiné, et nos mesures, justes, ne sont pas assez sûres pour l'empêcher.
+
 ### E256. Apprendre le regroupement à un petit modèle ouvert, sur nos scènes simulées
 
 - **Question** : un modèle ouvert voit mais comprend mal la question. En apprenant notre définition sur des scènes à vérité exacte, s'approche-t-il d'Opus, sans dépendre d'un modèle fermé ?

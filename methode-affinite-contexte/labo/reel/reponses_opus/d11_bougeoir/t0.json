@@ -1,0 +1,1 @@
+{"materials": [{"pieces": [1, 2, 3], "what": "candle wax (red and white), smooth, translucent, soft glossy highlights", "confidence": 0.85}, {"pieces": [4], "what": "aged brass / bronze metal candle stand", "confidence": 0.97}], "doubts": [{"a": 2, "b": 3, "same_probability": 0.87}, {"a": 1, "b": 2, "same_probability": 0.93}, {"a": 1, "b": 3, "same_probability": 0.84}]}

@@ -1,0 +1,1 @@
+{"materials": [{"pieces": [1, 2, 3, 4, 5, 6, 7], "what": "glazed ceramic plate with printed underglaze decoration; white rim is the same glazed ceramic without print", "confidence": 0.95}], "doubts": [{"a": 1, "b": 3, "same_probability": 0.94}, {"a": 5, "b": 2, "same_probability": 0.94}, {"a": 4, "b": 7, "same_probability": 0.97}]}

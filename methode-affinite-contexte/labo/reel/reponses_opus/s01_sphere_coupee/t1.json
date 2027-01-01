@@ -1,0 +1,1 @@
+{"materials": [{"pieces": [1], "what": "matte, purely diffuse cream material, no highlight under any lamp", "confidence": 0.77}, {"pieces": [2], "what": "glossy smooth cream plastic-like material, sharp round highlight and darker edges", "confidence": 0.77}], "doubts": [{"a": 1, "b": 2, "same_probability": 0.23}]}

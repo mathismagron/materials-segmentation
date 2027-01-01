@@ -1,0 +1,1 @@
+{"materials": [{"pieces": [1], "what": "matte skin-toned material, no highlights, darkens towards the edges, faint fine grain", "confidence": 0.7}, {"pieces": [2], "what": "smooth satin skin-toned plastic or wax-like material with soft broad highlights", "confidence": 0.7}], "doubts": [{"a": 1, "b": 2, "same_probability": 0.3}]}

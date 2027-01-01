@@ -1,0 +1,1 @@
+{"materials": [{"pieces": [1], "what": "matte peach material, no highlights, darkens towards grazing edges", "confidence": 0.77}, {"pieces": [2], "what": "peach material of the same colour with a soft satin sheen, broad highlights, no edge darkening", "confidence": 0.77}], "doubts": [{"a": 1, "b": 2, "same_probability": 0.23}]}
