@@ -249,3 +249,20 @@ def test_un_endroit_jamais_vu_ne_tombe_pas_dans_la_piece_voisine():
     g = np.stack(np.meshgrid(np.arange(10.0), np.arange(10.0)), -1).reshape(-1, 2)
     noeuds = np.c_[g, np.zeros(100)]
     assert pres_des_pieces(np.array([[4.2, 4.2, 0], [9.5, 9.0, 0], [4, 4, 5.0], [15, 4, 0]]), noeuds).tolist() == [True, True, False, False]
+
+
+def test_niveau_relatif():
+    from labo.reunir import dire_niveau, lire_niveau, niveau_relatif, par_la_cote
+
+    # deux matières, trois pièces chacune : dedans +5, entre -9. Puis les mêmes avis décalés de +3, comme sur une vraie photo
+    n = np.full(6, 10.0)
+    k = np.array([0, 0, 0, 1, 1, 1])
+    for plus in (0.0, 3.0):
+        Q = np.where(k[:, None] == k, 5.0, -9.0) + plus
+        M = {"n": n, "T": Q * n[:, None] * n}
+        x = niveau_relatif(M)
+        assert abs(x + (5 + plus - 0.35 * 14)) < 1e-9
+        assert len(np.unique(par_la_cote(M["T"], n, x))) == 2
+    M = {"n": n, "T": np.full((6, 6), 4.0) * n[:, None] * n}  # une seule matière : l'étendue est nulle, la borne protège
+    assert len(np.unique(par_la_cote(M["T"], n, niveau_relatif(M)))) == 1
+    assert lire_niveau("rel_0.35_10_0.25") == (0.35, 10.0, 0.25) and dire_niveau((0.35, 10.0, 0.25)) == "rel_0.35_10_0.25" and lire_niveau("-0.6") == -0.6

@@ -96,6 +96,33 @@ def par_la_cote(T, n, niveau, bord=None, contact=0, vetos=()):
         R[a] = R[:, a] = cotes(a)
 
 
+def niveau_relatif(M, part=0.35, etendue=10.0, bas=0.25):
+    """Le niveau de réunion propre à un objet, sans vérité et sans savoir de quel appareil ni de quel rendu il vient (E239).
+
+    Sur de vraies photos tout se ressemble plus que sur nos scènes : le zéro des avis s'y déplace d'environ trois (E237, E238). Mais leur étendue le dit. `soi` : la cote médiane d'une pièce avec elle-même.
+    `bas` : ce quantile des cotes entre deux pièces. Deux groupes se réunissent si leur cote dépasse `soi` moins `part` fois l'étendue, prise au moins égale à `etendue` : un objet d'une seule matière a une étendue petite, il ne doit pas se couper."""
+    ok = M["n"] > 0
+    n, T = M["n"][ok].astype(float), np.asarray(M["T"], float)[np.ix_(ok, ok)]
+    poids = n[:, None] * n
+    Q, i = T / poids, np.triu_indices(len(n), 1)
+
+    def quantile(x, w, q):
+        o = np.argsort(x)
+        return float(x[o][np.searchsorted(np.cumsum(w[o]) / w.sum(), q)])
+
+    soi = quantile(np.diag(Q), n, 0.5)
+    return -(soi - part * max(soi - (quantile(Q[i], poids[i], bas) if len(n) > 1 else soi), etendue))
+
+
+def lire_niveau(t):
+    """Un nombre, ou `rel_<part>_<étendue>_<quantile>` : `niveau_relatif`."""
+    return tuple(float(x) for x in t.split("_")[1:]) if t.startswith("rel") else float(t)
+
+
+def dire_niveau(x):
+    return "rel_" + "_".join(f"{y:g}" for y in x) if isinstance(x, tuple) else f"{x:g}"
+
+
 def candidats(M, g, plancher=COTE_MIN):
     """Couples de groupes à éprouver : tous deux brillants, de teintes franchement différentes, au reflet de même teinte, que la cote n'exclut pas, et dont l'un peut être le support de l'autre : ils se touchent, ou un réseau physique dit oui."""
     k = np.unique(g[M["n"] > 0])
@@ -463,7 +490,7 @@ def officielle(objet, dossier):
 
 
 def nom_de(a, niveau):
-    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}{f'_plus{a.plus[1]:g}' if a.plus else ''}{'_pic' if a.pic else ''}{'_lisse' if a.lisse else ''}{'_serre' if a.serre else ''}{'_miroir' if a.miroir else ''}{f'_mates{a.mates:g}' if a.mates else ''}{'_accord' if a.autre else ''}".replace("|", "_") + (f"@{niveau:g}" if niveau else "")
+    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}{f'_plus{a.plus[1]:g}' if a.plus else ''}{'_pic' if a.pic else ''}{'_lisse' if a.lisse else ''}{'_serre' if a.serre else ''}{'_miroir' if a.miroir else ''}{f'_mates{a.mates:g}' if a.mates else ''}{'_accord' if a.autre else ''}".replace("|", "_") + (f"@{dire_niveau(niveau)}" if niveau else "")
 
 
 def faire_un(objet, a):
@@ -473,6 +500,7 @@ def faire_un(objet, a):
     M = avec_serre(avec_lisse(avec_pic(avec_plus(M, *a.plus) if a.plus else M, a.pic), a.lisse), a.serre)
     for x in a.niveaux:
         carte = a.sortie / nom_de(a, x)
+        x = niveau_relatif(M, *x) if isinstance(x, tuple) else x
         g = reunir(M, x, 0 if a.sans_decor else a.seuil, memo=memo, contact=a.contact)
         if a.autre:
             g, faites = reconcilier(M, g, groupes_de_carte(Path(str(a.autre).replace("{objet}", objet)) / objet / "3d" / f"{objet}_surface.npz", M["P"]))
@@ -632,7 +660,7 @@ def principal(argv=None):
         q.add_argument("--sans_verite", action="store_true", help="un objet sans annotation : il se réunit, il ne se note pas")
         q.add_argument("--dev", default="cpu", help="où se découpent les pièces")
         if n == "faire":
-            q.add_argument("--niveaux", type=lambda x: [float(y) for y in x.split(",")], default=[NIVEAU])
+            q.add_argument("--niveaux", type=lambda x: [lire_niveau(y.strip()) for y in x.split(",")], default=[NIVEAU])
             q.add_argument("--seuil", type=float, default=SEUIL)
             q.add_argument("--contact", type=float, default=0)
             q.add_argument("--trame", type=lambda x: (Path(x.rpartition(":")[0]), float(x.rpartition(":")[2])), help="<dossier de labo.trame decrire>:<poids>")
@@ -657,7 +685,7 @@ def principal(argv=None):
     with ProcessPoolExecutor(a.fils) as ex:
         if a.commande == "faire":
             for o, pieces, L in ex.map(partial(faire_un, a=a), a.objets):
-                print(f"{o:14s} {pieces:4d} pièces, matières par niveau " + " ".join(f"{x:g}:{k}" for x, k in zip(a.niveaux, L)), flush=True)
+                print(f"{o:14s} {pieces:4d} pièces, matières par niveau " + " ".join(f"{dire_niveau(x)}:{k}" for x, k in zip(a.niveaux, L)), flush=True)
             return
         R = dict(ex.map(partial(noter_un if a.commande == "noter" else essayer_un, a=a), a.objets))
     if a.commande == "noter":
