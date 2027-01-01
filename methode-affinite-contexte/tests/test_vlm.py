@@ -37,3 +37,27 @@ def test_les_numeros_au_hasard_reviennent_aux_memes_groupes(tmp_path):
     k = [4, 7, 2]
     h = vlm.reunir_par_avis(U[np.ix_(k, k)], np.ones(3))
     assert h[0] == h[1] != h[2]
+
+
+def test_la_reponse_en_lettres_se_relit():
+    from labo import vlm_apprendre as A
+
+    assert A.ligne([7, 2, 7, 5]) == "1:A 2:B 3:A 4:C"
+    assert A.lire_ligne("1:A 2:B 3:A 4:C", 4) == ["A", "B", "A", "C"] and A.lire_ligne("1:A 3:A", 3) is None
+
+
+def test_une_piece_n_a_qu_une_matiere_et_la_couleur_ne_la_dit_plus():
+    from labo import vlm_apprendre as A
+
+    m = np.zeros((90, 120), np.int32)
+    m[5:85, 5:60], m[5:85, 60:115] = 1, 2
+    im = np.full((90, 120, 3), 120, np.uint8)
+    im[:40] = (200, 40, 40)
+    for g in range(6):
+        h = np.random.default_rng(g)
+        p, mat = A.pieces_de(m, im, h)
+        assert all(set(m[p == i]) == {j} for i, j in enumerate(mat)) and set(mat) == {1, 2}
+        y = A.recolorier([im, im], p, mat, {2}, h)
+        for i, j in enumerate(mat):
+            if j == 2:  # un métal garde sa couleur
+                assert np.abs(y[0][p == i].astype(int) - im[p == i]).max() <= 1

@@ -6029,6 +6029,27 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Il regarde la matière** : sans photo ni gros plan, `sneakers` tombe de 0,922 à 0,513. Mais `moka_pot`, le hérisson et le bonnet gardent leur note : là, la forme suffit, et leur gain ne prouve rien.
 - **Demande du propriétaire en cours de route** : la méthode doit marcher sur tout objet, même sans sens, donc le modèle ne doit pas peser trop. Mesuré : il a raison. Seul, Opus fait 0,546 sur `s03_croisement`, où couleurs et matières se croisent, et nos mesures 0,944. Il fait 0,160 sur `s14_polaroid` contre 0,944. Mais un arbitre réduit aux couples où nos avis hésitent n'apporte rien (0,742 à 0,791 sur `sneakers`) : là où le regroupement se trompe, nos avis se croient sûrs.
 - **Forme retenue : un avis plafonné.** Son logit, borné à 3, s'ajoute au nôtre avec le poids 2, et le niveau de réunion reste calculé sur nos seuls avis. Une mesure à plus de 6 du zéro garde le dernier mot. C'est la seule forme qui gagne dans chaque famille. Elle perd sur `s03_croisement` (0,944 à 0,799) et sur `d12_jarre` (0,328 à 0,043). Un avis compté selon le carré de sa force fait moins bien.
+- **Modèles ouverts, sur la L40S.** Deux recherches faites par des agents neufs, toutes les sorties jusqu'à fin décembre 2026 (liens dans `VULCAN.md`). Aucun n'est prouvé meilleur que Qwen3.8-27B pour comparer des matières. Mesuré sur nos pièces, note du modèle seul :
+
+| Modèle, réponses par objet | vrais objets (5) | OpenIllumination (5) | chaussures (12) | aire des couples, chaussures | temps par réponse |
+|---|---|---|---|---|---|
+| G5, sans modèle | 0,908 | 0,663 | 0,846 | 0,910 | |
+| Qwen3.8-27B sans réflexion, 1 | 0,875 | 0,343 | 0,661 | | quelques secondes |
+| Qwen4-35B-A3B, 1 | 0,707 | 0,611 | 0,778 | 0,726 | 15 s |
+| Qwen4, planches agrandies 1,4 fois, 3 | 0,910 | 0,855 | 0,761 | 0,798 | 15 s |
+| Inkling-2-Mini, 1 | 0,736 | 0,587 | 0,747 | 0,675 | 20 s |
+| Qwen3.8-27B, réflexion moyenne, 1 | 0,876 | 0,460 | 0,715 | 0,719 | 30 s |
+| Qwen4, deux questions par couple sur des fiches agrandies, sans réflexion (4 chaussures) | | 0,188 | 0,385 | 0,698 | |
+
+- **Ce que cela dit** : la réflexion est indispensable, et voir l'objet entier aussi. Une question par couple, que la littérature conseille, échoue ici : le modèle répond presque toujours « pareil ». Faire voter plusieurs modèles ouverts porte les autres appareils de 0,663 à 0,75 avec nos avis, mais ne fait rien pour les chaussures. **Aucun modèle ouvert tel quel ne remplit le critère.**
+
+### E256. Apprendre le regroupement à un petit modèle ouvert, sur nos scènes simulées
+
+- **Question** : un modèle ouvert voit mais comprend mal la question. En apprenant notre définition sur des scènes à vérité exacte, s'approche-t-il d'Opus, sans dépendre d'un modèle fermé ?
+- **Méthode** (`labo.vlm_apprendre`) : Qwen3-VL-8B-Instruct, adaptateur LoRA de rang 16 sur le langage seul. Un exemple est une vue d'une scène `v10` (595 scènes, 2 368 lectures, déjà produites pour P14), découpée par matière et par couleur, aux planches d'E255. Les pièces sont recoloriées avec une courte palette commune : la couleur ne dit plus rien. Réponse : une lettre par pièce, sans réflexion. La probabilité d'un couple est la part de seize réponses tirées où il a la même lettre.
+- **Témoin** : le même modèle, la même question, sans apprentissage.
+- **Rien de réel, aucun objet de développement ni de juge à l'apprentissage.**
+- **Critère, écrit le 2027-01-01 à 21:12 UTC, avant le premier pas** : (1) signal : aire des couples de pièces plus haute que celle du témoin de 0,05 au moins, à la fois sur les vrais objets et sur les chaussures. (2) utile : ajouté à nos avis avec le poids 2, il fait gagner 0,02 aux vrais objets sur G5 sans perdre plus de 0,02 sur les chaussures ni sur OpenIllumination. Le premier seul suffit à le proposer pour Vulcan, avec un modèle plus grand.
 
 ## Pièges relevés
 
