@@ -15,6 +15,7 @@ Aucune vérité n'est lue ici, et rien dans les planches ne nomme l'objet.
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -263,7 +264,7 @@ def demander(a):
         c.append({"type": "text", "text": (D / "consigne.txt").read_text()})
         for e in range(a.essais):
             q = {"model": a.modele, "messages": [{"role": "user", "content": c}], "top_p": 0.95, "top_k": 20, "temperature": 1.0, "seed": 255 + e, "max_tokens": a.jetons, "reasoning_effort": a.effort, "chat_template_kwargs": {"reasoning_effort": a.effort}}
-            r = urllib.request.Request(f"{a.serveur}/chat/completions", json.dumps(q).encode(), {"Content-Type": "application/json"})
+            r = urllib.request.Request(f"{a.serveur}/chat/completions", json.dumps(q).encode(), {"Content-Type": "application/json"} | ({"Authorization": f"Bearer {os.environ['VLM_CLE']}"} if os.environ.get("VLM_CLE") else {}))
             try:
                 t = json.load(urllib.request.urlopen(r, timeout=3000))["choices"][0]["message"]["content"] or ""
                 t = t.split("</think>")[-1]

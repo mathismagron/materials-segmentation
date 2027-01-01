@@ -9,69 +9,72 @@
 
 ### La réponse courte
 
-1. **Ne pas produire plus de scènes du même genre.** Huit fois plus de scènes baissent l'erreur simulée de 15 à 29 %, et ne changent rien à nos objets (E242).
-2. **Le mur est le réel, et il a deux moitiés.** La tête visuelle P9 rapproche trop nos vraies matières : +0,8 à +1,5 entre deux matières, contre −0,9 à −1,8 sur les rendus (E250). L'avis physique D1, lui, trie mal le réel (0,84 d'aire, contre 0,92 en synthèse), surtout le métal et le brillant (E251).
-3. **Pour la partie visuelle, ce qu'il faut est un vrai objet à matières voisines, étiqueté.** Les autres sources ont été mesurées, et P9 les résout déjà.
-4. **La proposition : de vrais objets, étiquetés par la chaîne elle-même.** Le principe est mesuré (E253), le programme tourne (E254). @@P15_COURT@@
+1. **Ne pas produire plus de scènes pour D1 ou pour la tête DINOv3.** Huit fois plus de scènes baissent l'erreur simulée de 15 à 29 %, et ne changent rien à nos objets (E242).
+2. **Nos pièces sont presque justes, tout se perd dans leur regroupement.** Si chaque pièce réunie prudemment prenait sa vraie matière, `sneakers` ferait 0,97.
+3. **Un grand modèle de vision et langage sait les regrouper.** Ajouté à nos avis avec un plafond, Opus fait passer `sneakers` de 0,707 à **0,838** des photos à la carte (E255). Mais c'est un modèle fermé, et les modèles ouverts tels quels restent loin : 0,75 sur les chaussures, contre 0,92 pour Opus et 0,85 pour notre chaîne seule.
+4. **La proposition : apprendre ce regroupement à un modèle ouvert, sur nos scènes simulées** (E256). @@A8_COURT@@
+
+### La proposition : un modèle ouvert qui apprend notre définition
+
+Le modèle voit l'objet entier avec ses pièces numérotées, puis une ligne par pièce : un gros plan, trois lampes, le relief. Il répond une lettre par pièce. Nos scènes simulées donnent la réponse exacte. Les pièces y sont recoloriées au hasard avec une courte palette commune : même matière en deux couleurs, deux matières de même couleur. La couleur ne dit donc plus rien.
+
+@@A8_TABLE@@
+
+| Étape | Contenu | Calcul sur L40S | On continue si |
+|---|---|---|---|
+| 1 | Trois graines du pilote (`GRAINE=1,2,3`), et leur vote | 3 fois 1 h 40 | l'aire des couples gagne 0,05 sur le même modèle sans apprentissage, sur les vrais objets **et** sur les chaussures, pour les trois |
+| 2 | La même recette, 1 300 pas, sur toutes les scènes `v10` et sur 400 scènes neuves de chaussures | 1 fois 6 h, en trois tâches après avoir ajouté la reprise | 0,02 d'aire de plus que l'étape 1 |
+| 3 | Un modèle plus grand, Qwen3-VL-32B ou Qwen3.8-27B, réparti sur deux à quatre cartes | 4 cartes, 6 h. **Le code d'aujourd'hui tient sur une seule carte : répartition à écrire** | 0,03 d'aire de plus que le 8B |
+| 4 | De bout en bout : chaîne G6 avec ce modèle, sur les vrais objets, OpenIllumination, les chaussures ouvertes et les huit objets sans sens | 21 fois 4 min | les vrais objets gagnent 0,02, `sneakers` compris, sans perdre 0,02 ailleurs |
+| 5 | La preuve : OLATverse et les trois objets fermés, une seule fois | 1 jour-GPU | c'est la note finale |
+
+Étapes 1 et 2 : moins d'une journée de GPU. **S'arrêter à la première étape manquée.**
+
+**Ce qui pourrait faire échouer le plan** : le modèle peut apprendre nos scènes et non nos matières. Le témoin de chaque étape est donc toujours un objet réel ou une chaussure à matières mesurées, jamais l'erreur simulée.
+
+### Quel modèle ouvert, et comment s'en servir
+
+Deux recherches du 2027-01-01, sources ouvertes ce jour-là. **[mesuré]** chez nous, **[source]** ailleurs.
+
+- **Aucun modèle n'est prouvé meilleur que Qwen3.8-27B pour comparer des matières** [source : [AppCon-Bench](https://arxiv.org/abs/2611.27453)]. Même matière sous une autre lumière : 0,770, contre 0,757 pour Gemma-4-31B et 0,802 pour des humains. Il dit trop souvent « pareil ». Qwen4 et Inkling n'y sont pas.
+- **Qwen4-35B-A3B est le plus pratique** [mesuré] : dix fois plus rapide, et 0,910 et 0,855 sur les vrais objets et les autres appareils avec trois réponses. Il occupe 40 Go de la carte et 20 Go de mémoire vive.
+- **Inkling-2-Mini** fait pareil que Qwen4 avec une seule réponse [mesuré]. Muse-Glimmer-1.5 et ZwZ2-27B-Qwen3.8 n'ont pas été essayés.
+- **Il faut la réflexion, l'objet entier et de grandes images** [mesuré] : sans réflexion 0,66 sur les chaussures, par couples isolés 0,39. Agrandir les planches 1,4 fois et poser trois fois la question fait passer Qwen4 de 0,61 à 0,86 sur les autres appareils.
+
+Commandes de service essayées sur une L40S : `labo/vlm.py` dit comment poser la question, et `cluster/vlm_servir.sh` comment lancer vLLM 0.36.0.
 
 ### Ce que P9 sait déjà, donc ce qu'il ne faut pas lui apprendre
 
-Règle : un lot où elle fait plus de 0,90 d'aire ne lui apprend rien. Mesuré sans apprendre, en dix à vingt minutes chacun.
+Un lot où la tête visuelle fait plus de 0,90 d'aire ne lui apprend rien. Mesuré sans apprendre, en dix à vingt minutes chacun : mille pièces de maison du MIT 0,98, montages d'objets d'OpenIllumination 0,98, vrais tissus au hasard 0,98, vrais tissus voisins 0,95 (E240, E252). Nos vrais objets : 0,91 sur MARTINE et Bonn, 0,82 sur OpenIllumination (E250).
 
-| Source, vraies photos | Aire de P9 | |
-|---|---|---|
-| mille pièces de maison du MIT, vingt-cinq éclairages, matières dessinées (E240) | 0,98 | inutile |
-| montages d'objets d'OpenIllumination (E240) | 0,98 | inutile |
-| vrais tissus au hasard, ramenés au même blanc (E252) | 0,98 | inutile |
-| vrais tissus voisins, ceux qu'elle confond le plus (E252) | 0,95 | inutile |
-| **nos vrais objets, couples de pièces** (E250) | **0,91** sur MARTINE et Bonn, **0,82** sur OpenIllumination | **c'est là qu'elle manque** |
+### Ce qui a été essayé en petit, et qu'il ne faut pas lancer
 
-### La proposition : la chaîne pour professeur, la tête pour élève
-
-La chaîne lit toutes les photos et toutes les lampes d'un objet. La tête n'en lit qu'une ou deux. Là où la chaîne est sûre, elle étiquette des couples de pièces. La tête apprend à les retrouver dans une seule photo.
-
-**Ce qui est mesuré** (E253), sur nos vrais objets annotés pris comme MARTINE : quand elle est sûre, la chaîne a raison 94 fois sur 100. Parmi les fautes que la tête fait dans une photo, elle en corrige 26 % et en confirme 10 %. **Ce qui limite** : sur des peluches, elle a raison 84 fois sur 100 et confirme plus de fautes qu'elle n'en corrige. À ne lancer que sur des objets rigides, cuir, plastique, métal, bois, et sur des tissus.
-
-@@P15_TABLE@@
-
-| Étape | Contenu | Calcul sur une L40S | On continue si |
-|---|---|---|---|
-| 0 | Les objets de MARTINE jamais annotés et opaques, environ dix-neuf, en d8. Dataverse refuse les machines louées : à essayer depuis le nœud de connexion ou un PC | rien, 20 Go | les fichiers arrivent |
-| 1 | La chaîne G5 les lit, `labo.eleve` les étiquette | 19 fois 6 à 10 min, 3 h | à l'œil, sur cinq objets : pas une paire fausse parmi les vingt plus sûres de chacun |
-| 2 | P15 et son témoin sans vrais objets, même graine, 4 000 pas | 2 fois 2 h | sur `sneakers`, `moka_pot`, `minotaur`, `buddha` : 0,01 d'aire de plus que le témoin, et la note attendue des cinq vrais objets 0,02 plus haut. **Sinon, tout s'arrête là** |
-| 3 | Deux autres graines, puis les mêmes objets relus par la chaîne améliorée | 4 fois 2 h et 3 h | les deux graines gagnent |
-| 4 | OLATverse, si la licence permet d'apprendre et de publier des poids (question posée dans `OLATVERSE.md`) : cent cinquante objets, jamais les chaussures qui jugent | 150 fois 10 à 20 min, 1 à 2 jours-GPU | les chaussures annotées et ouvertes d'OLATverse gagnent 0,02 |
-
-Coût des étapes 1 à 3 : environ une demi-journée de GPU. **Aucun objet annoté, aucun juge, aucun objet fermé n'entre dans l'apprentissage** : `labo.eleve` les refuse par leur nom.
-
-### La deuxième piste : lire chaque photo en couleur et en gris
-
-@@GRIS_VULCAN@@
+- **La chaîne professeur, la tête élève** (E254). Huit objets d'OpenIllumination étiquetés par la chaîne : l'aire **baisse** de 0,905 à 0,888 sur MARTINE et Bonn. Le principe reste mesuré juste (E253 : 94 étiquettes sur 100 sur des objets rigides), mais huit objets d'un seul jeu ne suffisent pas. Rien ne dit que dix-neuf suffiraient.
+- **Le réseau qui lit en couleur et en gris** (E249). Le critère est manqué avec la première graine : chaussures 0,864 contre 0,862. Le gain d'OpenIllumination (0,541 à 0,716) tient à un seul objet. La seconde graine n'a pas été finie.
 
 ### Commandes, prêtes à copier
 
-Testées telles quelles sous `bash` sur une L40S louée, sauf l'étape 0. **Jamais lancées sous Slurm ni sur Vulcan** : commencer par l'essai de dix minutes. Installation et comptes : section « Commandes » plus bas et `docs/cluster.md`.
+Apprendre et répondre ont tourné sur une L40S louée avec ces mêmes commandes Python. **Jamais sous Slurm ni sur Vulcan.** Commencer par l'essai de dix minutes. Installation et comptes : section « Commandes » plus bas et `docs/cluster.md`.
 
 ```bash
-cd $SCRATCH/materials-segmentation/methode-affinite-contexte && source .venv/bin/activate
-export S=$SCRATCH/affinite-contexte/s MATERIALS_SEG_DATA=$SCRATCH/affinite-contexte/donnees; mkdir -p $S/hf $S/W/fines $S/W/reseaux $S/W/trame
-# sur le noeud de connexion : poids, réglages, puis les objets de MARTINE
-hf download Xelema/materials-segmentation --repo-type dataset --include "nuit6-e230/*" --local-dir $S/hf
-p=$S/hf/nuit6-e230; cp $p/poids/{M1,D1c}.pt $S/W/reseaux/; cp $p/poids/P9.pt $S/W/fines/; cp $p/poids/trame/*.pt $S/W/trame/; cp $p/reglages/regles.json $S/W/
-OBJETS="bowl can candle colander coin grid hammer_head knife petanque_ball pillow plant spikes_ball spine surgery_saw surgery_scissors vase warrior_head whisk wood"
-PYTHONPATH=.:../donnees python -m donnees assurer martine $OBJETS --tiers d8 --sans-verite   # refusé (403) depuis nos machines louées
+cd $SCRATCH/materials-segmentation/methode-affinite-contexte
+export S=$SCRATCH/affinite-contexte/s; mkdir -p $S/hf $S/fine $S/vlm_poids
+# sur le noeud de connexion : un environnement à part, le modèle, les scènes
+python -m venv $SCRATCH/vlm_env && source $SCRATCH/vlm_env/bin/activate
+pip install torch torchvision transformers peft accelerate scipy pillow zstandard embreex trimesh opencv-python-headless huggingface_hub
+hf download Qwen/Qwen3-VL-8B-Instruct --local-dir $S/modeles/qwen3vl8
+sbatch --array=0-1 cluster/v8_lots.sbatch         # 800 scènes simulées, w0 et w1, une heure par lot. Ressources du simulateur : REFAIRE_P9.md, étape 1
+PYTHONPATH=.:../donnees python -m labo.lampes lister $S/fine/v10.liste.json $S/scenes/w0 $S/scenes/w1   # une fois les lots finis, dans l'environnement de la méthode
+PYTHONPATH=.:../donnees python -m labo.vlm_apprendre voir $S/fine/v10.liste.json $S/voir        # à regarder avant tout calcul
 
-# essai de dix minutes, sur un objet : lecture, étiquettes, vingt pas
-OBJETS=wood PAS=20 bash cluster/eleve_vulcan.sh tout essai
-# étapes 1 et 2
-OBJETS="$OBJETS" bash cluster/eleve_vulcan.sh lire
-OBJETS="$OBJETS" bash cluster/eleve_vulcan.sh etiqueter
-sbatch --array=0-1 cluster/v8_lots.sbatch         # l'ancre : deux lots de 400 scènes simulées, w0 et w1
-SIMULEES="w0 w1" NOM=P15 GRAINE=41 PAS=4000 sbatch cluster/eleve.sbatch
-SIMULEES="w0 w1" NOM=P15t TEMOIN=1 GRAINE=41 PAS=4000 sbatch cluster/eleve.sbatch
+# essai de dix minutes, puis les trois graines
+export VLM_ENV=$SCRATCH/vlm_env MODELE=$S/modeles/qwen3vl8 LISTE=$S/fine/v10.liste.json
+NOM=essai PAS=20 sbatch --time=00:20:00 cluster/vlm_apprendre.sbatch
+for g in 1 2 3; do NOM=A8_$g GRAINE=$g sbatch cluster/vlm_apprendre.sbatch; done
+# répondre : d'abord sans adaptateur, c'est le témoin. Planches : labo.vlm planches, ou l'étape `planches` de labo/reel/chaine.sh avec chaine_G6.env
+python -m labo.vlm_apprendre repondre $S/vlm/* --sortie $S/vlm_rep/temoin --modele $MODELE
+python -m labo.vlm_apprendre repondre $S/vlm/* --sortie $S/vlm_rep/A8_1 --modele $MODELE --adapteur $S/vlm_poids/A8_1
 ```
-
-Les scènes simulées servent d'ancre : sans elles, la tête n'aurait que les étiquettes de la chaîne. Elles demandent les ressources du simulateur (modèles 3D, textures, matières mesurées) : voir `REFAIRE_P9.md`, étape 1.
 
 ### La recette de D1, si l'on veut refaire l'avis physique
 
