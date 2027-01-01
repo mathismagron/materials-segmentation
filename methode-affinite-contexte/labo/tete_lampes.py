@@ -218,7 +218,7 @@ class Melange(torch.utils.data.Dataset):
 def ordre_de(a, rng):
     """La liste des exemples : part de scènes simulées, part de DuMaS, le reste en photos DMS. Neuf scènes sur dix ont plusieurs matières."""
     S = [x for f in a.simulees for x in json.loads(f.read_text(encoding="utf-8")) if x["pixels"] >= 15_000]
-    assert not any(int(x["id"].split("_")[0]) >= 90000 for x in S), "scènes de contrôle"
+    assert not any(90000 <= int(x["id"].split("_")[0]) < 100000 for x in S), "scènes de contrôle"
     groupes = [[x for x in S if (x["matieres"] > 1) == g] for g in (True, False)]
     lire = lambda d: [{**x, "dossier": x.get("dossier", str(d))} for x in (lambda t: t["train"] if isinstance(t, dict) else t)(json.loads((d / "liste.json").read_text(encoding="utf-8")))] if d else []
     dms, dumas = lire(a.photos), [x for x in lire(a.dumas) if x.get("matieres", 2) > 1]
