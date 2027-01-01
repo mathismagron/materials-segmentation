@@ -5741,6 +5741,25 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Idée** : au lieu de corriger la cote après coup (E241), ôter la couleur de la photo elle-même. Chaque pièce a sa base sans reflet. On remplace sa couleur moyenne par un gris de 0,3 dans toutes les photos, et on garde le reflet tel quel, blanc et à sa force. La tête voit alors la trame, le relief et l'éclat, plus la couleur. Elle a appris sur des décors posés de la même façon (`tete_fine.poser_decor`, 15 % des scènes). Les pièces viennent de la version elle-même, sans vérité.
 - **Ce que cela perd** : la couleur du reflet d'un métal, qui fait partie de la matière. On garde donc aussi la lecture ordinaire.
 - **Critère, écrit le 2027-01-01 à 03:30 UTC avant la première cote** : sur quatorze objets puis sur les trente et un, D1c + P9 + P9 repeinte contre D1c + P9, même somme de poids, moyenne de l'ARI lissée sur `part` de 0,30 à 0,42. Adoptée si elle gagne 0,02 au moins, sur plusieurs chaussures, sans perdre plus de 0,02 sur les autres vrais objets.
+- **Résultat, 2027-01-01 à 04:13 UTC, vingt objets (treize chaussures), ARI lissé : critère manqué.** D1c est relu lui aussi sans couleur de base, avec la tête repeinte.
+
+  | Somme | chaussures | pire chaussure | autres vrais objets |
+  |---|---|---|---|
+  | D1c + P9 | 0,825 | 0,649 | **0,721** |
+  | deux graines de D1, P9 et P9b | 0,825 | 0,653 | 0,660 |
+  | moitié ordinaire, moitié sans couleur | **0,838** | 0,643 | 0,579 |
+  | tout sans couleur | 0,817 | 0,535 | 0,463 |
+
+- **Lecture** : là où la couleur coupait, la repeinture répare vraiment (`c03a` de 0,87 à 0,97, `c04a` de 0,75 à 0,87, `c03b` de 0,83 à 0,91). Mais sur les autres vrais objets, la couleur aide à séparer bronze et marbre (`minotaur` de 0,70 à 0,15), fourrure et tissu ras (hérisson de 0,98 à 0,43). Ne repeindre que les pièces sans reflet métallique perd le gain des chaussures et garde la perte du reste. C'est le prix annoncé par `PROJET.md` : la couleur ne fait pas la matière, mais elle aide à la reconnaître.
+- **`labo.gris` reste dans le dépôt**, branché dans `chaine.sh` (`GRIS`, `SANS_COULEUR`), éteint. Une suite possible : l'apprendre, pour qu'un réseau décide lui-même quand croire la lecture grise.
+- **Et deux graines de plus ne gagnent rien sur les chaussures** (0,825 des deux façons) : la version retenue reste à deux avis.
+
+### E244. Le duel : version G contre la chaîne figée, au même zéro relatif
+
+- **Pourquoi** : E239 compare G à la chaîne figée avec son vieux zéro. Le zéro relatif répare aussi la chaîne figée. Il faut savoir ce que vaut le nouveau réseau à zéro égal.
+- **Versions**, chacune de bout en bout par `labo.reel.juge_complet` : `chaine_G.env` (deux avis), `chaine_p9zqr.env` (onze avis, zéro relatif), `chaine_p9zq.env` (figée), `chaine_t13.env` (témoin). Les réglages sont figés au commit qui précède cette fiche.
+- **Critère, écrit le 2027-01-01 à 04:30 UTC avant la première carte** : sur les vingt-quatre lectures ouvertes du juge, `Shoe`, les quatre de `dev3` et `sneakers`, G est la version finale si sa moyenne n'est pas plus basse que celle de p9zqr de plus de 0,01, parce qu'elle est cinq fois plus simple. Sinon c'est p9zqr. Dans les deux cas, la version finale doit battre la chaîne figée de 0,03 sur les chaussures et ne pas perdre plus de 0,02 sur les autres vrais objets.
+- Les douze chaussures scellées ne seront lues qu'après ce choix, une seule fois.
 
 ## Pièges relevés
 
