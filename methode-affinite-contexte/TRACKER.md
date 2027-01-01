@@ -5829,6 +5829,43 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 
 - **Réussite** : la version finale bat la chaîne figée et t13 d'au moins 0,03 en moyenne sur les vingt-quatre lectures, avec un intervalle à 95 %, tiré par chaussure, au-dessus de zéro, et une pire note plus haute.
 - **Ce qui a changé depuis, écrit le 2027-01-01 à 15:45 UTC, avant d'ouvrir les notes** : la version finale de cette liste est **G4** (commit `97465b6`). G5 (commit `cfe371f`), faite pour les vraies photos, a lu les mêmes objets et sera notée à côté : j'attends 0,88 de moyenne et 0,60 au pire, un peu moins que G4. Les vingt-quatre lectures des six versions sont complètes. Certaines ont été relancées après un manque de mémoire ou de disque : une carte finie n'a jamais été refaite, et aucune note n'a été calculée. Après l'ouverture, rien ne se règle plus sur ces chaussures.
+- **Résultat, ouvert une seule fois le 2027-01-01 à 15:50 UTC. Critère tenu.** Vingt-quatre lectures, toutes des photos à la carte.
+
+  | | G4, finale | G5 | G | chaîne figée | figée, zéro relatif | t13 |
+  |---|---|---|---|---|---|---|
+  | ARI moyen | **0,946** | 0,941 | 0,945 | 0,915 | 0,900 | 0,823 |
+  | pire | **0,877** | 0,837 | 0,877 | 0,605 | 0,513 | 0,387 |
+  | matières pures sur 134 | 111 | 112 | **113** | 103 | 106 | 74 |
+  | contours à 0,5 mm, F | **0,807** | 0,806 | 0,807 | 0,772 | 0,775 | 0,654 |
+  | appareil (a), façon MARTINE | 0,953 | 0,953 | 0,953 | 0,932 | 0,906 | 0,865 |
+  | appareil (b), lampes tout autour | 0,939 | 0,929 | 0,938 | 0,897 | 0,895 | 0,780 |
+
+  | Écart, tiré par chaussure, intervalle à 95 % | | chaussures gagnées |
+  |---|---|---|
+  | G4 et chaîne figée | **+0,031**, de +0,002 à +0,066 | 10 sur 12 |
+  | G4 et t13 | **+0,123**, de +0,065 à +0,190 | 12 sur 12 |
+  | G4 et G5 | +0,005, de −0,001 à +0,014 | 5 sur 12 |
+  | G5 et chaîne figée | +0,027, de −0,004 à +0,063 | 9 sur 12 |
+
+  | Chaussure | G4, a et b | figée, a et b | t13, a et b |
+  |---|---|---|---|
+  | `c13` | 0,884, 0,877 | 0,753, 0,830 | 0,696, 0,387 |
+  | `c14` | 0,937, 0,911 | 0,932, 0,911 | 0,593, 0,581 |
+  | `c15` | 0,957, 0,937 | 0,941, 0,933 | 0,904, 0,899 |
+  | `c16` | 0,958, 0,924 | 0,926, 0,906 | 0,853, 0,846 |
+  | `c17` | 0,980, 0,929 | 0,945, 0,605 | 0,884, 0,564 |
+  | `c18` | 0,877, 0,950 | 0,971, 0,953 | 0,968, 0,600 |
+  | `c19` | 0,961, 0,914 | 0,845, 0,872 | 0,839, 0,870 |
+  | `c20` | 0,959, 0,950 | 0,959, 0,949 | 0,948, 0,930 |
+  | `c21` | 0,977, 0,969 | 0,977, 0,976 | 0,946, 0,957 |
+  | `c22` | 0,985, 0,973 | 0,984, 0,972 | 0,823, 0,890 |
+  | `c23` | 0,982, 0,960 | 0,981, 0,903 | 0,971, 0,871 |
+  | `c24` | 0,975, 0,971 | 0,969, 0,958 | 0,960, 0,970 |
+
+- **Attentes et réalité** : j'attendais 0,90 pour G4, 0,83 pour la figée, 0,78 pour la figée au zéro relatif, 0,75 pour t13. Tout est plus haut de 0,05 à 0,12 : ces douze chaussures sont plus faciles que les douze ouvertes. L'ordre des versions est le bon.
+- **Ce que cela prouve** : sur des chaussures de synthèse jamais vues, à matières mesurées jamais apprises, G4 bat la chaîne figée et t13, sous les deux appareils. L'avance sur la figée est courte, et elle tient surtout à deux chaussures où la figée échoue (`c17`, `c13`).
+- **Ce que cela ne prouve pas** : rien sur une vraie chaussure. `sneakers` dit l'inverse (0,723 contre 0,745), dans le bruit.
+- **Ces chaussures sont usées.** Plus aucun réglage ne s'y fera, et elles ne jugeront plus une version à l'aveugle.
 
 ### E249. Un réseau qui lit la tête en couleur et en gris
 
