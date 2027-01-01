@@ -5829,6 +5829,13 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 
 - **Réussite** : la version finale bat la chaîne figée et t13 d'au moins 0,03 en moyenne sur les vingt-quatre lectures, avec un intervalle à 95 %, tiré par chaussure, au-dessus de zéro, et une pire note plus haute.
 
+### E249. Un réseau qui lit la tête en couleur et en gris
+
+- **Idée** : la lecture grise (E243) gagne 0,02 à 0,03 sur les chaussures et perd plus ailleurs, parce qu'on l'impose à tout. Un réseau qui reçoit les deux avis côte à côte peut apprendre quand croire chacun : la trame et l'éclat disent si la couleur compte.
+- **Essai** : deux bras, mêmes scènes neuves (`v10r`, `v10a`, `v10d`, environ 600 scènes, graines 330000 et plus), même graine, mêmes 4 000 pas, recette de D1c. **Témoin** : l'avis de P9 seul. **Bras gris** : P9, et P9 relue sur les mêmes photos repeintes en gris morceau par morceau. Les morceaux viennent de la couleur et de la place des cellules, jamais des étiquettes. Chaque avis manque une fois sur quatre, de son côté, et se rapproche au hasard de son côté (`labo.yeux`, `double.txt`).
+- **Place** : c'est un essai pour la suite, sur Vulcan. **Il ne peut pas changer la version finale G4, figée avant lui**, ni être lu sur les chaussures scellées.
+- **Critère, écrit le 2027-01-01 à 09:35 UTC avant la fin des scènes** : à la place de D1c dans G4, sur les mêmes pièces, ARI lissé des chaussures ouvertes plus haut que le bras témoin de 0,02 au moins, et pas plus de 0,02 perdu sur les autres objets. Une seconde graine si c'est tenu.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).

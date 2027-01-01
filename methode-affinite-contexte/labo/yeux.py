@@ -27,31 +27,44 @@ P_SANS, ECHELLE = 0.25, 0.5
 
 
 def est_yeux(dossier):
-    return (Path(dossier) / "yeux.txt").exists()
+    return (Path(dossier) / "yeux.txt").exists() or (Path(dossier) / "double.txt").exists()
+
+
+def parts(dossier):
+    """Les dossiers d'avis que nomme celui-ci : lui-même, ou les deux de son `double.txt`, un par ligne, en couleur puis sur les pièces repeintes en gris (`labo.gris`, E249)."""
+    f = Path(dossier) / "double.txt"
+    return [Path(x) for x in f.read_text().split()] if f.exists() else [Path(dossier)]
+
+
+def nombre(dossier):
+    """Combien de canaux un réseau y lit par cellule."""
+    return N_YEUX * len(parts(dossier))
 
 
 def charger(chemins, dossier, graine=None):
-    """Lectures d'une scène avec, dans `face`, l'avis visuel de chaque cellule. `graine` : à l'entraînement, une scène sur quatre sans avis."""
+    """Lectures d'une scène avec, dans `face`, l'avis visuel de chaque cellule. `graine` : à l'entraînement, une scène sur quatre sans avis. Avec deux avis, chacun manque de son côté."""
     ds = [lire_lecture(f) for f in chemins]
-    sans = graine is not None and random.Random(graine).random() < P_SANS
+    sort = random.Random(graine)
+    vus = [(d, graine is not None and sort.random() < P_SANS) for d in parts(dossier)]
     for f, d in zip(chemins, ds):
-        n = len(d["P"])
-        g = Path(dossier) / f"{Path(f).stem}.npz"
-        x = torch.zeros(N_YEUX, n)
-        if not sans and g.exists():
-            with np.load(g) as z:
-                t = torch.from_numpy(z["tete"].astype(np.float32))
-            assert len(t) == n, f"{g} : {len(t)} cellules pour {n}"
-            x[:32], x[-1] = ECHELLE * t.T, 1.0
-        elif not sans and graine is None:
-            raise FileNotFoundError(f"{g} : avis visuel absent")
-        d["face"] = x
+        n, X = len(d["P"]), []
+        for ou, sans in vus:
+            g, x = ou / f"{Path(f).stem}.npz", torch.zeros(N_YEUX, n)
+            if not sans and g.exists():
+                with np.load(g) as z:
+                    t = torch.from_numpy(z["tete"].astype(np.float32))
+                assert len(t) == n, f"{g} : {len(t)} cellules pour {n}"
+                x[:32], x[-1] = ECHELLE * t.T, 1.0
+            elif not sans and graine is None:
+                raise FileNotFoundError(f"{g} : avis visuel absent")
+            X.append(x)
+        d["face"] = torch.cat(X)
     return ds
 
 
 def verifier(rasters, dossier):
     """Lectures sans avis visuel."""
-    faits = {f.stem for f in Path(dossier).glob("*.npz")}
+    faits = set.intersection(*({f.stem for f in d.glob("*.npz")} for d in parts(dossier)))
     return [f.stem for f in sorted(Path(rasters).glob("*_*.pt")) if f.stem not in faits]
 
 
@@ -72,6 +85,29 @@ def toile_de(lampes, d, images):
     return vues, torch.tensor(base), mp
 
 
+def en_gris(vues, base, d, mp, morceaux=80):
+    """Les photos d'une lecture simulée, chaque morceau repeint du même gris, reflets gardés (`labo.gris`). Pour de vraies photos les morceaux sont les pièces de la chaîne. Ici, des groupes de cellules voisines et de même couleur de base : aucune étiquette n'est lue."""
+    from scipy.cluster.vq import kmeans2, vq
+
+    from affinite_contexte.descripteurs import N_CANAUX
+    from labo.gris import CLARTE, gains, repeindre, srgb
+    from labo.robocloth import LINEAIRE
+
+    m = d["masque"].numpy() > 0
+    y, x = np.nonzero(m)
+    f = np.c_[np.c_[y, x] * 2.5 / max(m.shape), d["x"][N_CANAUX:].float().T.numpy()].astype(np.float64)
+    h = np.random.default_rng(0)
+    centres = kmeans2(f[h.choice(len(f), min(4000, len(f)), replace=False)], min(morceaux, len(f) // 20 + 1), iter=8, minit="points", seed=0)[0]
+    carte = np.full(m.shape, -1, np.int64)
+    carte[m] = vq(f, centres)[0]
+    q = int(d["q"])
+    carte = np.where(mp, carte.repeat(q, 0).repeat(q, 1)[: mp.shape[0], : mp.shape[1]], -1)
+    lin = [LINEAIRE[v] @ CLARTE for v in vues]
+    b = lin[int(np.flatnonzero(base.numpy())[0])]
+    g = gains([b], [carte])[carte]
+    return [np.where((carte >= 0)[..., None], np.round(255 * srgb(np.clip(repeindre(v, b, g), 0, 1)))[..., None], im).astype(np.uint8) for v, im in zip(lin, vues)]
+
+
 def decrire(a):
     from labo.tete_lampes import charger_etat, lire_tete, lire_vue, separer
 
@@ -86,7 +122,8 @@ def decrire(a):
 
     def preparer(n):
         d = lire_lecture(a.lot / "rasters" / f"{n}.pt")
-        return n, d, toile_de(a.lot / "lampes" / f"{n}.npz", d, a.images)
+        vues, base, mp = toile_de(a.lot / "lampes" / f"{n}.npz", d, a.images)
+        return n, d, (en_gris(vues, base, d, mp) if a.gris else vues, base, mp)
 
     def ecrire(n, v):
         v, biais = separer(v, tete.biais.item(), not fine and len(tete.contexte) > 0)
@@ -124,4 +161,5 @@ if __name__ == "__main__":
     d.add_argument("--paquet", type=int, default=16_000, help="cellules lues à la fois : la mémoire de carte, pas le résultat")
     d.add_argument("--fils", type=int, default=8)
     d.add_argument("--dev", default="cuda")
+    d.add_argument("--gris", action="store_true", help="lit les photos repeintes en gris, morceau par morceau (E249)")
     decrire(p.parse_args())

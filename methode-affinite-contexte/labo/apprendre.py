@@ -335,25 +335,30 @@ def melanger_scene(cs, alea, dev, g, teinte=False, blanc=0.0):
 def rapprocher(cs, alea, fort):
     """Les descriptions visuelles d'une scène, ses matières ramenées les unes vers les autres (E237). Sur de vraies photos, P9 voit deux matières 2 à 4 fois plus proches que sur nos scènes, avec le même bruit dans chacune.
 
-    Une seule force par scène, de 0 à `fort`, et une légère mise à l'échelle commune. Une cellule sans étiquette ne bouge pas avec sa matière."""
-    if any(c.face is None for c in cs) or not any(bool(c.face[-1].any()) for c in cs):
+    Une seule force par scène et par avis, de 0 à `fort`, et une légère mise à l'échelle commune. Une cellule sans étiquette ne bouge pas avec sa matière."""
+    if any(c.face is None for c in cs):
         return cs
     n = 1 + max(int(c.e.max()) for c in cs)
     if n < 1:
         return cs
-    b, k = alea.uniform(0, fort), math.exp(alea.uniform(math.log(0.75), math.log(1.1)))
-    z, e = torch.cat([c.face[:32][:, c.r.masque > 0] for c in cs], 1), torch.cat([c.e[c.r.masque > 0] for c in cs])
-    ok = e >= 0
-    compte = torch.bincount(e[ok], minlength=n).float()
-    m = z.new_zeros(32, n).index_add_(1, e[ok], z[:, ok].float()) / compte.clamp_min(1)
-    ecart = torch.cat([m - m[:, compte > 0].mean(1, keepdim=True), m.new_zeros(32, 1)], 1)  # la dernière colonne : sans étiquette
-    s = []
-    for c in cs:
-        f = c.face.clone()
-        ici = c.r.masque > 0
-        f[:32, ici] = k * (f[:32, ici] - b * ecart[:, torch.where(c.e[ici] >= 0, c.e[ici], n)])
-        s.append(replace(c, face=f))
-    return s
+    for j in range(0, cs[0].face.shape[0], yeux.N_YEUX):
+        ou = slice(j, j + 32)
+        if not any(bool(c.face[j + yeux.N_YEUX - 1].any()) for c in cs):
+            continue
+        b, k = alea.uniform(0, fort), math.exp(alea.uniform(math.log(0.75), math.log(1.1)))
+        z, e = torch.cat([c.face[ou][:, c.r.masque > 0] for c in cs], 1), torch.cat([c.e[c.r.masque > 0] for c in cs])
+        ok = e >= 0
+        compte = torch.bincount(e[ok], minlength=n).float()
+        m = z.new_zeros(32, n).index_add_(1, e[ok], z[:, ok].float()) / compte.clamp_min(1)
+        ecart = torch.cat([m - m[:, compte > 0].mean(1, keepdim=True), m.new_zeros(32, 1)], 1)  # la dernière colonne : sans étiquette
+        s = []
+        for c in cs:
+            f = c.face.clone()
+            ici = c.r.masque > 0
+            f[ou, ici] = k * (f[ou, ici] - b * ecart[:, torch.where(c.e[ici] >= 0, c.e[ici], n)])
+            s.append(replace(c, face=f))
+        cs = s
+    return cs
 
 
 def statistiques_plus(reseau, sources, parts, alea, n=48):
@@ -398,7 +403,7 @@ def entrainer(a):
         assert not manque or True in des_yeux and len(manque) < 0.15 * total, f"{len(manque)} scènes sans relief de face (labo.face), dont {manque[:5]}"
         if manque:  # des scènes arrivent pendant l'apprentissage : elles se lisent sans avis, comme une sur quatre, jusqu'à ce que le leur soit écrit
             print(len(manque), "lectures sans avis pour l'instant, sur", total, flush=True)
-        extra["face"] = yeux.N_YEUX if True in des_yeux else N_FACE
+        extra["face"] = yeux.nombre(a.faces[0]) if True in des_yeux else N_FACE
     if a.jetons:
         extra["jetons"] = a.jetons
     if a.depart:
