@@ -48,8 +48,9 @@ def noms_des_lignes(objet, C_lignes):
     if juge230(objet):
         import os
 
+        # dans les cartes du juge, la matière `id` porte l'étiquette `id` + 1
         f = Path(os.environ["MATERIALS_SEG_DATA"]) / f"juge230{objet[-1]}" / objet / "verite/materiaux.json"
-        d = {m["id"]: m["nom"] for m in json.loads(f.read_text(encoding="utf-8"))["materiaux"]}
+        d = {m["id"] + 1: m["nom"] for m in json.loads(f.read_text(encoding="utf-8"))["materiaux"]}
     else:
         d = noms_de(objet)
     return [str(d.get(int(i), i)) for i in C_lignes]

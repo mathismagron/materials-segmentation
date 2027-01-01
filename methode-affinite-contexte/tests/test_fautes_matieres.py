@@ -9,3 +9,15 @@ def test_fautes():
     assert F["réunie", "toile", "cuir"] == 10.0 and F["coupée", "cuir", ""] == 5.0
     assert abs(sum(F.values()) - 20.0) < 1e-9
     assert genre("maille_ajouree") == "tissu" and genre("inconnu") == "autre" and genre("caoutchouc_semelle") == "caoutchouc"
+
+
+def test_noms_du_juge_sans_decalage(tmp_path, monkeypatch):
+    import json
+
+    from labo.reel.fautes_matieres import noms_des_lignes
+
+    d = tmp_path / "juge230a" / "c03a" / "verite"
+    d.mkdir(parents=True)
+    (d / "materiaux.json").write_text(json.dumps({"materiaux": [{"id": 0, "nom": "cuir"}, {"id": 1, "nom": "lacet"}]}))
+    monkeypatch.setenv("MATERIALS_SEG_DATA", str(tmp_path))
+    assert noms_des_lignes("c03a", [1, 2]) == ["cuir", "lacet"]  # une étiquette vaut `id` + 1
