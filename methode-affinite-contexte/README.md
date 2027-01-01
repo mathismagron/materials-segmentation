@@ -19,11 +19,11 @@ Au 2027-01-01 : piste en cours, non validée. Résumé de la dernière mission d
 | lampes du côté de la caméra, comme MARTINE ou Bonn | la chaîne figée, `chaine_p9zq`, décrite plus bas | 0,94 sur cinq vrais objets, contre 0,91 pour G5 |
 | lampes tout autour de l'objet | `chaine_G5` : un réseau physique qui lit les lampes une à une (D1c), une tête visuelle (P9), un seuil propre à chaque objet | 0,72 sur cinq vrais objets, contre 0,40 pour la figée |
 | chaussures de synthèse, ou vitesse | `chaine_G4` | 0,946 sur douze chaussures scellées, contre 0,915 |
-| une vraie chaussure, un objet à beaucoup de matières, si ses photos peuvent être montrées à un modèle fermé | `chaine_G6o` : G5 et l'avis plafonné d'Opus sur les pièces | `sneakers` 0,838 et 0,820, contre 0,745. Objets sans sens 0,974. `moka_pot` y perd : 0,807 |
+| une vraie chaussure, si ses photos peuvent être montrées à un modèle fermé. À confirmer, une seule la juge | `chaine_G6o` : G5 et l'avis plafonné d'Opus sur les pièces | `sneakers` 0,838 et 0,820, contre 0,745. Objets sans sens 0,974. `moka_pot` y perd : 0,807 |
 
 **Ses limites** : aucune chaussure n'a zéro faute. Un métal poli et brossé reste coupé. Une seule vraie chaussure juge, et c'est un objet de développement. G6o dépend d'un modèle fermé, et aucun modèle ouvert ne le remplace encore sur les chaussures (E255, E256). Suite : [`VULCAN.md`](VULCAN.md) et [`OLATVERSE.md`](OLATVERSE.md).
 
-**Lire un objet** : `bash labo/reel/chaine.sh <objet> labo/reel/chaine_<version>.env <jeu>:<tier>:<poses>:<objet>`. G4, G5 et G6o demandent d'avoir lu `chaine_G` avant, avec `GARDER=pieces`. Pour G6o, voir [`labo/reel/reponses_opus/LISEZMOI.md`](labo/reel/reponses_opus/LISEZMOI.md).
+**Lire un objet** : `bash labo/reel/chaine.sh <objet> labo/reel/chaine_<version>.env <jeu>:<tier>:<poses>:<objet>`. Trois variables à donner : `S` (dossier de travail), `P` (python de la méthode), `W` (poids : `reseaux/D1c.pt`, `reseaux/M1.pt`, `fines/P9.pt`, `trame/`, `regles.json`, dans `nuit6-e230` sur le dépôt de données). G4, G5 et G6o demandent d'avoir lu `chaine_G` avant, avec `GARDER=pieces`. G6o s'arrête une fois ses planches écrites, dans `<version>/vlm/t0` à `t2` : faire répondre le modèle à chaque `consigne.txt`, ranger ses réponses dans `<version>/vlm/opus/t<k>.json`, relancer la même commande. Détail : [`labo/reel/reponses_opus/LISEZMOI.md`](labo/reel/reponses_opus/LISEZMOI.md).
 
 ### La chaîne figée du 31 décembre
 
@@ -35,7 +35,7 @@ Au 2027-01-01 : piste en cours, non validée. Résumé de la dernière mission d
 | dont ses quatre chaussures | 0,865 | 0,796 | 0,873 | **0,881** |
 | `obj_18`, autre dispositif, lu une fois | **0,608** | -0,018 | -0,013 | -0,011 |
 | `sneakers`, zone de contrôle (non aveugle) | 0,539 | 0,567 | 0,650 | **0,806** |
-| `sneakers`, zone de réglage | 0,509 | 0,561 | 0,655 | **0,766** |
+| `sneakers`, zone de réglage (0,745 relue le 1er janvier) | 0,509 | 0,561 | 0,655 | **0,766** |
 | 17 objets de développement, chaîne rejouée de bout en bout | 0,843 | 0,909 | 0,936 | 0,923 |
 
 La dernière colonne vient de la chaîne livrée, rejouée des photos à la carte (E226). En développement, elle semblait faire 0,958 : la lanterne et `moka_pot` ne se reproduisent pas. Le gain sur t13 et E140 est établi sur les scènes neuves, celui sur la chaîne du 30 décembre ne l'est pas (+0,005, de -0,004 à +0,014).

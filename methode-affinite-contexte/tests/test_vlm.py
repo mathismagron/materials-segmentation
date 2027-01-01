@@ -61,3 +61,19 @@ def test_une_piece_n_a_qu_une_matiere_et_la_couleur_ne_la_dit_plus():
         for i, j in enumerate(mat):
             if j == 2:  # un métal garde sa couleur
                 assert np.abs(y[0][p == i].astype(int) - im[p == i]).max() <= 1
+
+
+def test_des_cotes_deja_calculees_se_lisent_comme_les_reponses(tmp_path):
+    D = tmp_path / "t3"
+    D.mkdir()
+    (tmp_path / "t3.cle.json").write_text(json.dumps({"numero": {"1": 2, "2": 0}, "groupe": []}))
+    c = np.array([[0, 5.0], [1.0, 0]])
+    np.savez(tmp_path / "t3.npz", memes=c, differents=-c)
+    assert vlm.avis([D], tmp_path, 3)[2, 0] == 3.0 and np.isnan(vlm.avis([D], tmp_path, 3)[1, 0])
+
+
+def test_l_aire_d_un_tri_parfait_vaut_un():
+    from labo.vlm_juger import aire
+
+    m = np.array([True, True, False, False])
+    assert aire(np.array([3, 2, 1, 0.0]), m) == 1 and aire(np.array([0, 1, 2, 3.0]), m) == 0 and aire(np.zeros(4), m) == 0.5

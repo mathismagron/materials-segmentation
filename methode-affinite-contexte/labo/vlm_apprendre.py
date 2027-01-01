@@ -14,6 +14,8 @@ import argparse
 import io
 import json
 import re
+import time
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -186,8 +188,6 @@ def ouvrir(modele):
 
 
 def apprendre(a):
-    import time
-
     from peft import LoraConfig, PeftModel, get_peft_model
 
     proc, M = ouvrir(a.modele)
@@ -195,7 +195,7 @@ def apprendre(a):
     M.print_trainable_parameters()
     M.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     M.enable_input_require_grads()
-    liste = [x for x in json.loads(a.liste.read_text()) if x["matieres"] > 1 or hash(x["id"]) % 4 == 0]
+    liste = [x for x in json.loads(a.liste.read_text()) if x["matieres"] > 1 or zlib.crc32(x["id"].encode()) % 4 == 0]
     print(len(liste), "lectures", flush=True)
     D = torch.utils.data.DataLoader(Exemples(liste, a.pas * a.lot, a.graine), batch_size=None, num_workers=a.ouvriers, prefetch_factor=4)
     P = [p for p in M.parameters() if p.requires_grad]
@@ -248,6 +248,12 @@ def repondre(a):
         c = [*({"type": "image_url", "image_url": {"url": en_ligne(x)}} for x in (*sorted(D.glob("vues_*.jpg")), *sorted(D.glob("details_*.jpg")))), {"type": "text", "text": question(n)}]
         q = {"model": a.modele, "messages": [{"role": "user", "content": c}], "temperature": 1.0, "top_p": 1.0, "n": a.tirages, "seed": 0, "max_tokens": 8 * n + 20}
         r = urllib.request.Request(f"{a.serveur}/chat/completions", json.dumps(q).encode(), {"Content-Type": "application/json"})
+        for _ in range(120):  # le serveur met quelques minutes à démarrer
+            try:
+                urllib.request.urlopen(a.serveur.rsplit("/v1", 1)[0] + "/health", timeout=5)
+                break
+            except OSError:
+                time.sleep(5)
         t = [x["message"]["content"] or "" for x in json.load(urllib.request.urlopen(r, timeout=900))["choices"]]
         c, lus = probabilites(t, n)
         if c is None:

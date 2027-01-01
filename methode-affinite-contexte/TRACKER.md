@@ -5812,7 +5812,7 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
   | quatre objets d'OpenIllumination | **0,677** | 0,279 |
   | `sneakers` | 0,723 | **0,766** |
 
-  L'écart sur les autres objets est de 0,016, sous les 0,02 permis. **Mais G4 perd 0,05 sur les quatre vrais objets, et 0,04 sur `sneakers`, la seule vraie chaussure.** Le gain sur les chaussures est donc un gain sur des chaussures de synthèse. Les notes de la chaîne figée viennent des lectures rejouées (E226) et de celles de cette nuit.
+  L'écart sur les autres objets est de 0,016, sous les 0,02 permis. *Corrigé le soir : avec les quatre vrais objets relus (chaîne figée 0,985 et non 0,956), la figée fait 0,953 et l'écart est de 0,021, juste au-dessus. Le critère est donc manqué de peu sur ces objets.* **Mais G4 perd 0,05 sur les quatre vrais objets, et 0,04 sur `sneakers`, la seule vraie chaussure.** Le gain sur les chaussures est donc un gain sur des chaussures de synthèse. Les notes de la chaîne figée viennent des lectures rejouées (E226) et de celles de cette nuit.
 
 ### E247. Les douze chaussures scellées, une seule lecture
 
@@ -6041,7 +6041,7 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 | Qwen3.8-27B, réflexion moyenne, 1 | 0,876 | 0,460 | 0,715 | 0,719 | 30 s |
 | Qwen4, deux questions par couple sur des fiches agrandies, sans réflexion (4 chaussures) | | 0,188 | 0,385 | 0,698 | |
 
-- **Ce que cela dit** : la réflexion est indispensable, et voir l'objet entier aussi. Une question par couple, que la littérature conseille, échoue ici : le modèle répond presque toujours « pareil ». Faire voter plusieurs modèles ouverts porte les autres appareils de 0,663 à 0,75 avec nos avis, mais ne fait rien pour les chaussures. **Aucun modèle ouvert tel quel ne remplit le critère.**
+- **Ce que cela dit** : voir l'objet entier est indispensable, et la réflexion aide un modèle non entraîné (Qwen3.8 : chaussures 0,661 sans, 0,715 avec, vrais objets 0,875 et 0,876). Une question par couple, que la littérature conseille, échoue ici : le modèle répond presque toujours « pareil ». Faire voter plusieurs modèles ouverts porte les autres appareils de 0,663 à 0,75 avec nos avis, mais ne fait rien pour les chaussures. **Aucun modèle ouvert tel quel ne remplit le critère.**
 
 - **Résultat de bout en bout, version G6o** (`chaine_G6o.env` : G5 et l'avis plafonné d'Opus, poids 2, des photos à la carte, une commande). ARI :
 
@@ -6058,12 +6058,14 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 
   Contours de `sneakers` à 0,5 mm : F de 0,699 à 0,771, puis 0,759. `minotaur`, `buddha` et les chaussures `c` n'ont pas cette note : leurs images ne sortent pas d'ici. `s10_sneaker` n'a pas été relu, ses photos n'étaient plus sur la machine.
 - **Verdict, face au critère écrit.** `sneakers` gagne 0,12 sur G5 et 0,08 sur la chaîne figée en moyenne des deux graines, bien au-delà du bruit. Rien ne perd plus de 0,02 sur les chaussures ni sur OpenIllumination. **Mais la moyenne des vrais objets ne passe pas la chaîne figée**, à cause de `moka_pot`, et deux des cinq vrais objets n'ont pas pu être lus. **Le critère n'est donc pas rempli en entier.**
+- **Réserve sur le réglage** : les poids 1 et 2 étaient écrits d'avance, mais le 2 a été retenu après avoir vu les notes sur pièces, `sneakers` comprise. La seconde graine change les réponses, pas les pièces ni les mesures.
+- **Aires remesurées le 2027-01-01 pour le bilan** (couples de pièces pures, D1c puis P9) : MARTINE et Bonn 0,835 et 0,879, OpenIllumination 0,742 et 0,765, chaussures de synthèse 0,912 et 0,909, autres rendus 0,908 et 0,885, objets sans sens 0,975 et 0,844.
 - **Les couples qui restent faux** : sur `sneakers`, la maille de doublure et le film plastique restent coupés, et le tissu de semelle part avec la maille. Sur `moka_pot`, l'aluminium poli et l'aluminium brossé. Opus les réunit (0,989 seul), mais nos mesures les séparent nettement et gardent le dernier mot : c'est le prix du plafond. Sur `s03_croisement`, c'est l'inverse : Opus réunit un mat et un satiné, et nos mesures, justes, ne sont pas assez sûres pour l'empêcher.
 
 ### E256. Apprendre le regroupement à un petit modèle ouvert, sur nos scènes simulées
 
 - **Question** : un modèle ouvert voit mais comprend mal la question. En apprenant notre définition sur des scènes à vérité exacte, s'approche-t-il d'Opus, sans dépendre d'un modèle fermé ?
-- **Méthode** (`labo.vlm_apprendre`) : Qwen3-VL-8B-Instruct, adaptateur LoRA de rang 16 sur le langage seul. Un exemple est une vue d'une scène `v10` (595 scènes, 2 368 lectures, déjà produites pour P14), découpée par matière et par couleur, aux planches d'E255. Les pièces sont recoloriées avec une courte palette commune : la couleur ne dit plus rien. Réponse : une lettre par pièce, sans réflexion. La probabilité d'un couple est la part de seize réponses tirées où il a la même lettre.
+- **Méthode** (`labo.vlm_apprendre`) : Qwen3-VL-8B-Instruct, adaptateur LoRA de rang 16 sur le langage seul. Un exemple est une vue d'une scène `v10` (595 scènes, 2 368 lectures, déjà produites pour E249), découpée par matière et par couleur, aux planches d'E255. Les pièces sont recoloriées avec une courte palette commune : la couleur ne dit plus rien. Réponse : une lettre par pièce, sans réflexion. La probabilité d'un couple est la part de seize réponses tirées où il a la même lettre.
 - **Témoin** : le même modèle, la même question, sans apprentissage.
 - **Rien de réel, aucun objet de développement ni de juge à l'apprentissage.**
 - **Critère, écrit le 2027-01-01 à 21:12 UTC, avant le premier pas** : (1) signal : aire des couples de pièces plus haute que celle du témoin de 0,05 au moins, à la fois sur les vrais objets et sur les chaussures. (2) utile : ajouté à nos avis avec le poids 2, il fait gagner 0,02 aux vrais objets sur G5 sans perdre plus de 0,02 sur les chaussures ni sur OpenIllumination. Le premier seul suffit à le proposer pour Vulcan, avec un modèle plus grand.
@@ -6077,9 +6079,10 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 | chaussures (12) | 0,611 | **0,762** | 0,322 | 0,741 |
 | objets sans sens (7) | 0,526 | **0,853** | 0,075 | 0,450 |
 
-- **Critère 1, signal : rempli largement** (+0,205 et +0,151, il fallait 0,05). Aucun objet réel n'a servi. Le témoin, lui, réunit tout. Seul sur `sneakers`, ce modèle de 8 milliards fait mieux que les trois grands modèles ouverts tels quels (0,70 au mieux), et moins bien qu'Opus (0,92).
+- **Critère 1, signal : rempli largement** (+0,205 et +0,151, il fallait 0,05). Aucun objet réel n'a servi. Le témoin, lui, réunit tout. Seul sur `sneakers`, ce modèle de 8 milliards fait mieux que les trois grands modèles ouverts tels quels (0,532 à 0,700), et moins bien qu'Opus (0,92). Ailleurs, Qwen4 reste devant lui (chaussures 0,761 à 0,778, OpenIllumination 0,855), avec trois réponses par objet contre quarante-huit ici.
 - **Critère 2, utile : manqué.** Ajouté à nos avis avec le poids 2, les vrais objets font 0,912 contre 0,908, et les chaussures perdent 0,09. Il coupe trop : 11 à 16 matières là où il y en a 4 à 9.
 - **Suite, écrite à 22:55 UTC avant de la lancer** : la même recette prolongée de 560 pas depuis ce point, autre graine d'exemples. Question : manque-t-il seulement des exemples ? Oui si l'aire des chaussures gagne encore 0,03 sans que les vrais objets passent sous 0,80.
+- **Vote du petit modèle appris et de Qwen4, regardé après coup, donc sans valeur de preuve.** Seuls, ils font 0,940 sur les cinq vrais objets (G5 0,908), dont `sneakers` 0,850, et 0,806 sur OpenIllumination. Mais 0,760 sur les chaussures et 0,450 sur les objets sans sens. Ajoutés à nos avis : `sneakers` 0,837, vrais objets 0,920, chaussures 0,789. Tout est ouvert et local, mais la perte sur les chaussures de synthèse interdit de l'adopter.
 
 ## Pièges relevés
 

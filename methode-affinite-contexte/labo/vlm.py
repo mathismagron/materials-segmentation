@@ -327,15 +327,20 @@ def avis(planches, reponses, groupes):
     """[groupes, groupes] : logit moyen des tirages que deux groupes soient de la même matière. NaN hors des groupes montrés."""
     L = []
     for D in planches:
-        f = Path(reponses) / f"{D.name}.json"
-        if not f.exists():
+        f, z = Path(reponses) / f"{D.name}.json", Path(reponses) / f"{D.name}.npz"
+        if not f.exists() and not z.exists():
             continue
         c = json.loads((D.parent / f"{D.name}.cle.json").read_text())
         n = len(c["numero"])
-        P = paires(json.loads(f.read_text()), n).clip(0.05, 0.95)
         k = [c["numero"][str(i + 1)] for i in range(n)]
+        if z.exists():  # `couples`, ou un modèle appris (`labo.vlm_apprendre repondre`) : déjà des cotes
+            with np.load(z) as q:
+                L_ = (q["memes"] + q["memes"].T - q["differents"] - q["differents"].T) / 4
+        else:
+            P = paires(json.loads(f.read_text()), n).clip(0.05, 0.95)
+            L_ = np.log(P / (1 - P))
         G = np.full((groupes, groupes), np.nan)
-        G[np.ix_(k, k)] = np.log(P / (1 - P)).clip(-3, 3)
+        G[np.ix_(k, k)] = L_.clip(-3, 3)
         L.append(G)
     if not L:
         raise SystemExit("aucune réponse")
