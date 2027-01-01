@@ -11,8 +11,8 @@ case $1 in
   lot) OMP_NUM_THREADS=1 $P -m labo.sim2.produire "$S/scenes/$2" --loi "$3" --graines "$4-$5" --refs 2 --tasser --brut 0 --lampes 4 --coeurs "${COEURS:-14}" --spp 64,48 --appareils 2;;
   avis) $P -m labo.yeux decrire "$S/scenes/$2" "$S/yeux/$2" --tete "$S/W/fines/P9.pt" --images 5 --cote_fine 768-1280 --decalages 1;;
   d1) T=(); F=(); for l in $5; do T+=("$S/scenes/$l/rasters"); F+=("$S/yeux/$l"); done
-    R=(); [ ! -d "$S/scenes/reelsA/rasters" ] || R=(--reels "$S/scenes/reelsA" --part_reel 0.1)
+    # Recette de D1c et D1d, les deux réseaux gardés. Pas de vraies photos d'une seule matière (E235 : le réseau réunit tout). `--rapprocher` : les avis de P9 rapprochés au hasard, comme sur de vraies photos (E237)
     $P -m labo.apprendre "$S/bras/$2" --depart "$S/W/reseaux/M1.pt" --globales 8 --pas_total "$4" --graine "$3" --lot 12 --lr 2e-4 --chauffe 500 --p_aveugle 0.12 --teinte --blanc 0.12 --sobre --plan 0.2,0.45,0.2,0.15 \
-      --p_paire 0.3 --part_trace 1.0 --p_separe 0.5 --p_sans_plus 0.25 --plus --jetons 96 --eval_toutes 5 --traces "${T[@]}" --faces "${F[@]}" "${R[@]}" ${OPTIONS:-};;
+      --p_paire 0.3 --part_trace 1.0 --p_separe 0.5 --p_sans_plus 0.25 --plus --jetons 96 --eval_toutes 5 --rapprocher 0.5 --traces "${T[@]}" --faces "${F[@]}" ${OPTIONS:-};;
   *) echo "lot, avis ou d1"; exit 1;;
 esac
