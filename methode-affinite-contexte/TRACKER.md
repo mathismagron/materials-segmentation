@@ -5802,6 +5802,17 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Règle** (`labo.reunir --identique 0.15:0.10`) : deux groupes de cote positive, de teintes à moins de 0,15 et de reflets à moins de 0,10 à géométrie égale se réunissent quel que soit le niveau. C'est P1 à la lettre. Sans reflet comparable, la règle se tait. Parmi les couples de matières différentes des cinquante objets, aucun ne remplit les trois conditions : `obj_18` a un écart de reflet de 0,23, `minotaur` de 0,26.
 - **Mesure sur les pièces** : autres objets de 0,917 à 0,926, chaussures et appareils inchangés (0,887 et 0,730). Entre 0,10 et 0,30 de teinte et entre 0,08 et 0,12 de reflet, le résultat est le même. Choisie hors objet, toute la grille gagne encore 0,005.
 - **Critère, écrit à 08:14 UTC avant la première carte** : G4 = G3 et cette règle. Elle devient la version finale si les autres objets reviennent à moins de 0,02 de la chaîne figée, de bout en bout, sans que les chaussures perdent plus de 0,005.
+- **Résultat, 2027-01-01 à 09:12 UTC, de bout en bout. Critère tenu : G4 est la version finale.**
+
+  | | G4 | chaîne figée |
+  |---|---|---|
+  | dix-sept chaussures (onze du juge ouvert, `Shoe`, `dev3`, `sneakers`) | **0,902**, pire 0,723 | 0,826, pire 0,144 |
+  | vingt-trois autres objets, sur les mêmes | 0,932 | **0,948** |
+  | dont les quatre vrais (`moka_pot`, `minotaur`, `buddha`, `plate`) | 0,906 | **0,956** |
+  | quatre objets d'OpenIllumination | **0,677** | 0,279 |
+  | `sneakers` | 0,723 | **0,766** |
+
+  L'écart sur les autres objets est de 0,016, sous les 0,02 permis. **Mais G4 perd 0,05 sur les quatre vrais objets, et 0,04 sur `sneakers`, la seule vraie chaussure.** Le gain sur les chaussures est donc un gain sur des chaussures de synthèse. Les notes de la chaîne figée viennent des lectures rejouées (E226) et de celles de cette nuit.
 
 ### E247. Les douze chaussures scellées, une seule lecture
 
