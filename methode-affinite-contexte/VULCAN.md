@@ -5,41 +5,76 @@
 
 ## À lancer dès le 4 janvier
 
+Écrit le 2027-01-01. Chaque ligne dit ce qui a été mesuré, et ce qui ne l'a pas été.
+
 ### La réponse courte
 
-**Ne pas lancer « la même chose en dix fois plus grand ».** Je l'ai mesuré en petit, le 31 décembre et le 1er janvier, et c'est non :
+1. **Ne pas produire plus de scènes du même genre.** Huit fois plus de scènes baissent l'erreur simulée de 15 à 29 %, et ne changent rien à nos objets (E242).
+2. **Le mur est le réel, et il a deux moitiés.** La tête visuelle P9 rapproche trop nos vraies matières : +0,8 à +1,5 entre deux matières, contre −0,9 à −1,8 sur les rendus (E250). L'avis physique D1, lui, trie mal le réel (0,84 d'aire, contre 0,92 en synthèse), surtout le métal et le brillant (E251).
+3. **Pour la partie visuelle, ce qu'il faut est un vrai objet à matières voisines, étiqueté.** Les autres sources ont été mesurées, et P9 les résout déjà.
+4. **La proposition : de vrais objets, étiquetés par la chaîne elle-même.** Le principe est mesuré (E253), le programme tourne (E254). @@P15_COURT@@
 
-| Ce qu'on pourrait agrandir | Mesure en petit | Ce que cela donne sur nos objets |
+### Ce que P9 sait déjà, donc ce qu'il ne faut pas lui apprendre
+
+Règle : un lot où elle fait plus de 0,90 d'aire ne lui apprend rien. Mesuré sans apprendre, en dix à vingt minutes chacun.
+
+| Source, vraies photos | Aire de P9 | |
 |---|---|---|
-| Huit fois plus de scènes pour D1 (211, puis 1 680), E242 | erreur simulée de 15 à 29 % plus basse | **rien** : 0,868 puis 0,860 une fois P9 à côté |
-| Deux graines de D1 et deux de P9, E243 et E248 | | rien : 0,825 des deux façons sur les chaussures |
-| La tête P9 réapprise sur la loi à deux appareils, E245 | arrêtée au pas 1 600 sur 5 000 | rien à ce stade : 0,825 contre 0,827 |
-| P9 sur de vraies scènes à plusieurs lampes, E240 | P9 y fait déjà 0,98 d'aire | le lot n'apprendrait rien |
-| P9 lue plus finement, E241 et E248 | | rien |
+| mille pièces de maison du MIT, vingt-cinq éclairages, matières dessinées (E240) | 0,98 | inutile |
+| montages d'objets d'OpenIllumination (E240) | 0,98 | inutile |
+| vrais tissus au hasard, ramenés au même blanc (E252) | 0,98 | inutile |
+| vrais tissus voisins, ceux qu'elle confond le plus (E252) | 0,95 | inutile |
+| **nos vrais objets, couples de pièces** (E250) | **0,91** sur MARTINE et Bonn, **0,82** sur OpenIllumination | **c'est là qu'elle manque** |
 
-**Ce qui est prouvé en petit** : la recette de D1, loi v8 à deux appareils, 105 minutes d'une L40S. À zéro égal, elle fait passer huit chaussures jamais apprises de 0,759 à 0,900 (E244). Elle est prête à copier plus bas, mais elle a déjà donné l'essentiel de ce qu'elle peut donner.
+### La proposition : la chaîne pour professeur, la tête pour élève
+
+La chaîne lit toutes les photos et toutes les lampes d'un objet. La tête n'en lit qu'une ou deux. Là où la chaîne est sûre, elle étiquette des couples de pièces. La tête apprend à les retrouver dans une seule photo.
+
+**Ce qui est mesuré** (E253), sur nos vrais objets annotés pris comme MARTINE : quand elle est sûre, la chaîne a raison 94 fois sur 100. Parmi les fautes que la tête fait dans une photo, elle en corrige 26 % et en confirme 10 %. **Ce qui limite** : sur des peluches, elle a raison 84 fois sur 100 et confirme plus de fautes qu'elle n'en corrige. À ne lancer que sur des objets rigides, cuir, plastique, métal, bois, et sur des tissus.
+
+@@P15_TABLE@@
+
+| Étape | Contenu | Calcul sur une L40S | On continue si |
+|---|---|---|---|
+| 0 | Les objets de MARTINE jamais annotés et opaques, environ dix-neuf, en d8. Dataverse refuse les machines louées : à essayer depuis le nœud de connexion ou un PC | rien, 20 Go | les fichiers arrivent |
+| 1 | La chaîne G5 les lit, `labo.eleve` les étiquette | 19 fois 6 à 10 min, 3 h | à l'œil, sur cinq objets : pas une paire fausse parmi les vingt plus sûres de chacun |
+| 2 | P15 et son témoin sans vrais objets, même graine, 4 000 pas | 2 fois 2 h | sur `sneakers`, `moka_pot`, `minotaur`, `buddha` : 0,01 d'aire de plus que le témoin, et la note attendue des cinq vrais objets 0,02 plus haut. **Sinon, tout s'arrête là** |
+| 3 | Deux autres graines, puis les mêmes objets relus par la chaîne améliorée | 4 fois 2 h et 3 h | les deux graines gagnent |
+| 4 | OLATverse, si la licence permet d'apprendre et de publier des poids (question posée dans `OLATVERSE.md`) : cent cinquante objets, jamais les chaussures qui jugent | 150 fois 10 à 20 min, 1 à 2 jours-GPU | les chaussures annotées et ouvertes d'OLATverse gagnent 0,02 |
+
+Coût des étapes 1 à 3 : environ une demi-journée de GPU. **Aucun objet annoté, aucun juge, aucun objet fermé n'entre dans l'apprentissage** : `labo.eleve` les refuse par leur nom.
+
+### La deuxième piste : lire chaque photo en couleur et en gris
 
 @@GRIS_VULCAN@@
 
 ### Commandes, prêtes à copier
 
-Testées telles quelles sous `bash` sur une L40S louée. **Jamais lancées sous Slurm ni sur Vulcan** : commencer par l'essai de dix minutes. Installation et comptes : section « Commandes » plus bas et `docs/cluster.md`.
+Testées telles quelles sous `bash` sur une L40S louée, sauf l'étape 0. **Jamais lancées sous Slurm ni sur Vulcan** : commencer par l'essai de dix minutes. Installation et comptes : section « Commandes » plus bas et `docs/cluster.md`.
 
 ```bash
 cd $SCRATCH/materials-segmentation/methode-affinite-contexte && source .venv/bin/activate
-export S=$SCRATCH/affinite-contexte/s; mkdir -p $S/W/fines $S/W/reseaux
-# poids de départ et matières du simulateur, sur le noeud de connexion
-hf download Xelema/materials-segmentation --repo-type dataset --include "nuit6-e230/poids/*" --local-dir $S/hf
-cp $S/hf/nuit6-e230/poids/{M1,D1c,D1d}.pt $S/W/reseaux/; cp $S/hf/nuit6-e230/poids/P9.pt $S/W/fines/
-python -m labo.sim2.mesurees telecharger; python -m labo.sim2.tissus_axf telecharger   # recherche seulement, jamais republiés
-python -m labo.sim2.modeles $S/glb --n 3000; python -m labo.sim2.banque; python -m labo.sim2.banque --imprimes 500
-# essai de dix minutes : dix scènes, leurs avis, trente pas
-P=python bash cluster/v8_vulcan.sh lot essai v4+vrais 400000 400009 && P=python bash cluster/v8_vulcan.sh avis essai && P=python bash cluster/v8_vulcan.sh d1 essai 1 30 essai
-# les scènes : 400 par tâche, une heure
-sbatch --array=0-3 cluster/v8_lots.sbatch
-# un réseau, une graine : 6 000 pas, une tâche de 2 h
-NOM=D1e GRAINE=5 PAS=6000 LOTS="w0 w1 w2 w3" sbatch --array=1-2%1 cluster/v8_d1.sbatch
+export S=$SCRATCH/affinite-contexte/s MATERIALS_SEG_DATA=$SCRATCH/affinite-contexte/donnees; mkdir -p $S/hf $S/W/fines $S/W/reseaux $S/W/trame
+# sur le noeud de connexion : poids, réglages, puis les objets de MARTINE
+hf download Xelema/materials-segmentation --repo-type dataset --include "nuit6-e230/*" --local-dir $S/hf
+p=$S/hf/nuit6-e230; cp $p/poids/{M1,D1c}.pt $S/W/reseaux/; cp $p/poids/P9.pt $S/W/fines/; cp $p/poids/trame/*.pt $S/W/trame/; cp $p/reglages/regles.json $S/W/
+OBJETS="bowl can candle colander coin grid hammer_head knife petanque_ball pillow plant spikes_ball spine surgery_saw surgery_scissors vase warrior_head whisk wood"
+PYTHONPATH=.:../donnees python -m donnees assurer martine $OBJETS --tiers d8 --sans-verite   # refusé (403) depuis nos machines louées
+
+# essai de dix minutes, sur un objet : lecture, étiquettes, vingt pas
+OBJETS=wood PAS=20 bash cluster/eleve_vulcan.sh tout essai
+# étapes 1 et 2
+OBJETS="$OBJETS" bash cluster/eleve_vulcan.sh lire
+OBJETS="$OBJETS" bash cluster/eleve_vulcan.sh etiqueter
+SIMULEES=v10 NOM=P15 GRAINE=41 PAS=4000 sbatch cluster/eleve.sbatch
+SIMULEES=v10 NOM=P15t TEMOIN=1 GRAINE=41 PAS=4000 sbatch cluster/eleve.sbatch
 ```
+
+Les scènes simulées de l'étape 2 (`v10`, 595 scènes, une heure et demie de carte) se refont avec `cluster/v8_lots.sbatch`. Elles servent d'ancre : sans elles, la tête n'aurait que les étiquettes de la chaîne.
+
+### La recette de D1, si l'on veut refaire l'avis physique
+
+Prouvée en petit : à zéro égal, elle fait passer huit chaussures jamais apprises de 0,759 à 0,900 (E244). 105 minutes d'une L40S, et 211 scènes suffisent autant que 1 680. Elle a donné ce qu'elle pouvait. `cluster/v8_lots.sbatch` puis `cluster/v8_d1.sbatch`.
 
 Écrit le 2026-12-24, à la fin de la mission du même jour. Les fiches citées sont dans [`TRACKER.md`](TRACKER.md).
 **[mesuré]** vient d'une commande de la mission, **[supposé]** n'a pas été vérifié. Rien n'a tourné sur Vulcan même.
