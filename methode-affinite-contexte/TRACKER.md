@@ -6002,6 +6002,7 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
   1. la tête ne s'effondre pas : sur nos vrais objets annotés et sur les chaussures ouvertes, P15 perd moins de 0,01 d'aire sur P9
   2. le signal est là si, sur MARTINE et Bonn, l'aire de P15 dépasse celle de P15t de 0,01 au moins, et si la note attendue des cinq vrais objets monte de 0,02
   3. sans le point 2, la recette n'est dite que « prête et sans danger », pas prouvée.
+- **Résultat, 2027-01-01 à 18:52 UTC : échec.** Aire entre couples de pièces, P9 puis P15 l'élève : MARTINE et Bonn 0,905 à 0,888, OpenIllumination 0,795 à 0,797, chaussures de synthèse 0,904 à 0,901. Il perd plus de 0,01 sur les vrais objets, le critère est manqué. Son témoin P15t a été arrêté au pas 100 pour donner la carte à E255 : on ne sait donc pas ce qui vient des vrais objets et ce qui vient de l'apprentissage repris. Huit objets seulement, tous d'un seul jeu, n'apprennent pas les matières de MARTINE.
 
 ### E255. Un grand modèle de vision et langage comme avis de regroupement
 
@@ -6014,6 +6015,20 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Témoin contre la récitation** : les mêmes questions avec la seule forme ombrée en gris, sans photo ni gros plan (`--sans_matiere`). Un modèle qui répond presque aussi bien récite le type d'objet.
 - **Trois lectures des réponses** : le modèle seul (couples à plus d'une chance sur deux), et ajouté à nos avis, logarithme de la cote borné à 3, de poids 1 puis 2. Rien d'autre ne se règle.
 - **Critère, écrit avant la première réponse** : sur les vrais objets de MARTINE et de Bonn, moyenne plus haute que celle de la chaîne figée et que celle de G5 de 0,02 au moins, `sneakers` compris et en hausse, sans perdre plus de 0,02 ni sur les chaussures de synthèse ni sur OpenIllumination. À noter d'abord sur les pièces, puis de bout en bout si cela passe.
+- **Résultat sur les pièces, modèle fort (Opus 5.6, 3 tirages, 97 agents neufs)**. Note attendue, mêmes essais secoués que le choix des versions. Vérifié dans leurs échanges : ils n'ont ouvert que leurs images, aucun fichier du projet.
+
+| Ensemble | G5 | Opus seul | nos avis et Opus, poids 1 | poids 2 | borne |
+|---|---|---|---|---|---|
+| `sneakers` | 0,742 | **0,922** | 0,804 | 0,890 | 0,969 |
+| MARTINE (3) | 0,879 | 0,970 | 0,899 | 0,925 | 0,988 |
+| OpenIllumination (5) | 0,663 | 0,783 | 0,756 | 0,795 | 0,863 |
+| chaussures de Blender (5) | 0,846 | 0,922 | 0,894 | 0,919 | 0,962 |
+| autres rendus (21, un tirage) | 0,893 | 0,884 | 0,911 | 0,908 | 0,983 |
+| objets sans sens du banc (8) | 0,902 | 0,918 | 0,904 | 0,948 | 0,981 |
+
+- **Il regarde la matière** : sans photo ni gros plan, `sneakers` tombe de 0,922 à 0,513. Mais `moka_pot`, le hérisson et le bonnet gardent leur note : là, la forme suffit, et leur gain ne prouve rien.
+- **Demande du propriétaire en cours de route** : la méthode doit marcher sur tout objet, même sans sens, donc le modèle ne doit pas peser trop. Mesuré : il a raison. Seul, Opus fait 0,546 sur `s03_croisement`, où couleurs et matières se croisent, et nos mesures 0,944. Il fait 0,160 sur `s14_polaroid` contre 0,944. Mais un arbitre réduit aux couples où nos avis hésitent n'apporte rien (0,742 à 0,791 sur `sneakers`) : là où le regroupement se trompe, nos avis se croient sûrs.
+- **Forme retenue : un avis plafonné.** Son logit, borné à 3, s'ajoute au nôtre avec le poids 2, et le niveau de réunion reste calculé sur nos seuls avis. Une mesure à plus de 6 du zéro garde le dernier mot. C'est la seule forme qui gagne dans chaque famille. Elle perd sur `s03_croisement` (0,944 à 0,799) et sur `d12_jarre` (0,328 à 0,043). Un avis compté selon le carré de sa force fait moins bien.
 
 ## Pièges relevés
 

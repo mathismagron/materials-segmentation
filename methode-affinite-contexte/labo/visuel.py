@@ -35,6 +35,8 @@ PERMIS = ("moka_pot", "minotaur", "buddha", "sneakers", "plate", "Shoe", "Moulag
 # Scènes réalistes du banc (E156), vérité exacte : lues pour noter une chaîne déjà figée, jamais pour apprendre ni pour régler. Elles ont guidé t09 à t13 (E001 à E060), pas les têtes visuelles, les pièces ni la trame.
 # Rien à voir avec les lots fermés (30001 à 30999, `verdict-affinite`, `verdict2-affinite`), que `garde.py` refuse toujours.
 BANC = ("s10_sneaker", "s12_montre", "s13_moulin_cafe", "s14_polaroid")
+# Scènes paramétriques du banc : formes et matières au hasard, sans objet à reconnaître. Lues pour juger seulement : un avis qui récite le type d'objet ne peut pas y gagner (E255)
+SANS_SENS = ("s01_sphere_coupee", "s02b_tache_10", "s02c_bande", "s03_croisement", "s04_facettes", "s06a_reflets", "s06b_rugosite_variable", "s07_bol")
 DEV3 = ("e01_basket_basse", "e02_bottine", "e03_running", "e04_montante_toile", "e05_metre_ruban", "e06_besace", "e07_balance", "e08_appareil_photo", "e09_jeep", "e10_lampe")  # dix scènes neuves, faites sans voir nos cartes, pour choisir la chaîne finale (`dev3/`)
 FINALE = "straw_hat"
 # OpenIllumination (`labo.reel.openillum libre`, jeu `openillum_libre`) : aucune vérité, lus seulement pour voir
@@ -74,7 +76,7 @@ MODELES = {
 def permettre(objet, preuve_finale=False):
     if objet == FINALE and not preuve_finale:
         raise SystemExit(f"{FINALE} est gardé pour la preuve finale : refusé sans --preuve_finale")
-    if objet not in (*PERMIS, *OPENILLUM, *BANC, *DEV3, *A_VOIR, FINALE) and not juge230(objet):
+    if objet not in (*PERMIS, *OPENILLUM, *BANC, *SANS_SENS, *DEV3, *A_VOIR, FINALE) and not juge230(objet):
         raise SystemExit(f"objet non permis : {objet} (permis : {', '.join(PERMIS)})")
 
 

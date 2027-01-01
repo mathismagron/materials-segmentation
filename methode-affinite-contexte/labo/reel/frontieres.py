@@ -20,7 +20,7 @@ from PIL import Image
 from scipy import ndimage
 
 from labo.reel.avis import DEV2, MESURES, S
-from labo.visuel import BANC, DEV3, GRIS, juge230
+from labo.visuel import BANC, SANS_SENS, DEV3, GRIS, juge230
 
 TOLERANCES_MM = (0.5, 1.0, 2.0, 4.0)
 INCONNU = -6.0
@@ -44,6 +44,8 @@ def verite_pixels(cas):
     if juge230(objet):  # E230 : `juge230a/c01a`, `juge230b/c01b`, `juge230x/c01_xbaaa`
         jeu = "juge230" + ("x" if "_" in objet else objet[-1])
         return np.asarray(Image.open(Path(os.environ["MATERIALS_SEG_DATA"]) / jeu / objet / "verite" / "d8" / f"pose_{pose:02d}" / "materiau.png")).astype(np.int64)
+    if objet in SANS_SENS:  # une seule résolution
+        return np.asarray(Image.open(Path(os.environ["MATERIALS_SEG_DATA"]) / "synthetic" / objet / "verite" / f"pose_{pose:02d}" / "materiau.png")).astype(np.int64)
     if objet in BANC:  # E156 : les quatre scènes neuves pour la chaîne à trame
         return np.asarray(Image.open(Path(os.environ["MATERIALS_SEG_DATA"]) / "synthetic" / objet / "verite" / tier / f"pose_{pose:02d}" / "materiau.png")).astype(np.int64)
     jeu = json.loads((Path(__file__).parent / "poses.json").read_text(encoding="utf-8"))["objets"][objet]["jeu"]

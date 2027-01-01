@@ -262,7 +262,7 @@ def demander(a):
             c += [{"type": "text", "text": p.name}, {"type": "image_url", "image_url": {"url": en_ligne(p, a.agrandir)}}]
         c.append({"type": "text", "text": (D / "consigne.txt").read_text()})
         for e in range(a.essais):
-            q = {"model": a.modele, "messages": [{"role": "user", "content": c}], "top_p": 0.95, "top_k": 20, "temperature": 1.0, "seed": 255 + e, "max_tokens": a.jetons, "chat_template_kwargs": {"reasoning_effort": a.effort}}
+            q = {"model": a.modele, "messages": [{"role": "user", "content": c}], "top_p": 0.95, "top_k": 20, "temperature": 1.0, "seed": 255 + e, "max_tokens": a.jetons, "reasoning_effort": a.effort, "chat_template_kwargs": {"reasoning_effort": a.effort}}
             r = urllib.request.Request(f"{a.serveur}/chat/completions", json.dumps(q).encode(), {"Content-Type": "application/json"})
             try:
                 t = json.load(urllib.request.urlopen(r, timeout=3000))["choices"][0]["message"]["content"] or ""
@@ -270,7 +270,7 @@ def demander(a):
                 j = json.loads(t[t.index("{"):t.rindex("}") + 1])
                 paires(j, n)
             except (ValueError, KeyError, TypeError, OSError) as x:
-                print(D.name, "refusé", e, repr(x)[:160], flush=True)
+                print(D.name, "refusé", e, repr(x)[:160], x.read()[:300] if hasattr(x, "read") else "", flush=True)
                 continue
             f.write_text(json.dumps(j))
             print(D.name, n, "pièces", len(j["materials"]), "matières", flush=True)
