@@ -5828,6 +5828,7 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
   | t13 | 0,75 | 0,45 | 65 % |
 
 - **Réussite** : la version finale bat la chaîne figée et t13 d'au moins 0,03 en moyenne sur les vingt-quatre lectures, avec un intervalle à 95 %, tiré par chaussure, au-dessus de zéro, et une pire note plus haute.
+- **Ce qui a changé depuis, écrit le 2027-01-01 à 15:45 UTC, avant d'ouvrir les notes** : la version finale de cette liste est **G4** (commit `97465b6`). G5 (commit `cfe371f`), faite pour les vraies photos, a lu les mêmes objets et sera notée à côté : j'attends 0,88 de moyenne et 0,60 au pire, un peu moins que G4. Les vingt-quatre lectures des six versions sont complètes. Certaines ont été relancées après un manque de mémoire ou de disque : une carte finie n'a jamais été refaite, et aucune note n'a été calculée. Après l'ouverture, rien ne se règle plus sur ces chaussures.
 
 ### E249. Un réseau qui lit la tête en couleur et en gris
 
