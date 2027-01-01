@@ -5759,6 +5759,7 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Pourquoi** : E239 compare G à la chaîne figée avec son vieux zéro. Le zéro relatif répare aussi la chaîne figée. Il faut savoir ce que vaut le nouveau réseau à zéro égal.
 - **Versions**, chacune de bout en bout par `labo.reel.juge_complet` : `chaine_G.env` (deux avis), `chaine_p9zqr.env` (onze avis, zéro relatif), `chaine_p9zq.env` (figée), `chaine_t13.env` (témoin). Les réglages sont figés au commit qui précède cette fiche.
 - **Critère, écrit le 2027-01-01 à 04:30 UTC avant la première carte** : sur les vingt-quatre lectures ouvertes du juge, `Shoe`, les quatre de `dev3` et `sneakers`, G est la version finale si sa moyenne n'est pas plus basse que celle de p9zqr de plus de 0,01, parce qu'elle est cinq fois plus simple. Sinon c'est p9zqr. Dans les deux cas, la version finale doit battre la chaîne figée de 0,03 sur les chaussures et ne pas perdre plus de 0,02 sur les autres vrais objets.
+- **Liste réduite, 2027-01-01 à 04:35 UTC, avant toute note** : une lecture prend de 12 à 20 minutes sur une carte partagée. Le duel se fait sur une lecture par chaussure du juge, appareils alternés : `c01a`, `c02b`, `c03a`, `c04b`, `c05a`, `c06b`, `c07a`, `c08b`, `c09a`, `c10b`, `c11a`, `c12b`. Les deux zéros de la chaîne figée seront lus tous les deux sur les scellées.
 - Les douze chaussures scellées ne seront lues qu'après ce choix, une seule fois.
 
 ## Pièges relevés
