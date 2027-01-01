@@ -5670,6 +5670,24 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Version G, écrite le 2026-12-31 à 23:55 UTC avant toute carte** : pièces découpées par D1 et P9, somme des deux à poids égaux, contact 0,25, trame. Ni t13, ni M1, ni N115, ni les cinq autres têtes, ni épreuve du décor, ni veto des métaux. Le zéro s'apprend sur les autres objets du même domaine (vraies photos, ou rendus), jamais sur l'objet noté.
 - **Critère** : sur les chaussures (juge a et b ouvertes, `Shoe`, quatre de `dev3`, `sneakers`), ARI moyen plus haut de 0,03 que la chaîne figée et pire note plus haute. Autres vrais objets : pas plus de 0,02 perdu en moyenne. Objets d'OpenIllumination : plus haut que la figée et que t13 en moyenne. Puis une seconde graine de D1.
 
+### E239. Trouver le zéro d'un objet sans regarder la réponse
+
+- **Le besoin** : avec D1c et P9 seuls (version G), la meilleure réunion de onze vrais objets vaut 0,903, `sneakers` 0,921 (figée 0,766), `obj_18` 0,990, le hérisson 0,989. Mais un même zéro pour tous n'en tire que 0,667.
+- **Trois règles comparées, chacune apprise sans l'objet noté**, sur les pièces et avant la reprise des bords, 2026-12-31 puis 2027-01-01 à 01:53 UTC, vingt-deux lectures :
+  1. un zéro par domaine, vraies photos ou rendus
+  2. le palier le plus long du niveau, pesé par sa place
+  3. **un zéro relatif à l'étendue des avis de l'objet** (`labo.reunir.niveau_relatif`) : la cote médiane d'une pièce avec elle-même, moins 0,35 fois l'écart entre elle et le quart le plus bas des cotes entre pièces, cet écart pris au moins égal à 10
+
+  | | onze vrais objets | onze rendus, dont dix chaussures |
+  |---|---|---|
+  | chaîne figée, bords compris | 0,686 | 0,762 |
+  | zéro par domaine | 0,667 | 0,791 |
+  | **zéro relatif** | **0,818** | **0,861** |
+  | le meilleur zéro de chaque objet, connu d'avance | 0,903 | 0,876 |
+
+  Les vingt-deux plis choisissent la même règle (0,35, 10, un quart). Elle ne sait pas si l'objet est une photo ou un rendu. Le palier fait presque aussi bien (0,827 sur les vingt-deux contre 0,839), par un tout autre chemin.
+- **Ce qui manque encore au critère d'E238** : `moka_pot` (0,807 pour 0,86), `minotaur` (0,863 pour 0,956), `plate` (0,960 pour 1,000) perdent 0,055 en moyenne avec `buddha`. Ce sont des coupures dans une même matière.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).
