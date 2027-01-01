@@ -66,11 +66,12 @@ OBJETS=wood PAS=20 bash cluster/eleve_vulcan.sh tout essai
 # étapes 1 et 2
 OBJETS="$OBJETS" bash cluster/eleve_vulcan.sh lire
 OBJETS="$OBJETS" bash cluster/eleve_vulcan.sh etiqueter
-SIMULEES=v10 NOM=P15 GRAINE=41 PAS=4000 sbatch cluster/eleve.sbatch
-SIMULEES=v10 NOM=P15t TEMOIN=1 GRAINE=41 PAS=4000 sbatch cluster/eleve.sbatch
+sbatch --array=0-1 cluster/v8_lots.sbatch         # l'ancre : deux lots de 400 scènes simulées, w0 et w1
+SIMULEES="w0 w1" NOM=P15 GRAINE=41 PAS=4000 sbatch cluster/eleve.sbatch
+SIMULEES="w0 w1" NOM=P15t TEMOIN=1 GRAINE=41 PAS=4000 sbatch cluster/eleve.sbatch
 ```
 
-Les scènes simulées de l'étape 2 (`v10`, 595 scènes, une heure et demie de carte) se refont avec `cluster/v8_lots.sbatch`. Elles servent d'ancre : sans elles, la tête n'aurait que les étiquettes de la chaîne.
+Les scènes simulées servent d'ancre : sans elles, la tête n'aurait que les étiquettes de la chaîne. Elles demandent les ressources du simulateur (modèles 3D, textures, matières mesurées) : voir `REFAIRE_P9.md`, étape 1.
 
 ### La recette de D1, si l'on veut refaire l'avis physique
 
