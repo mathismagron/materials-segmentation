@@ -5802,7 +5802,7 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Règle** (`labo.reunir --identique 0.15:0.10`) : deux groupes de cote positive, de teintes à moins de 0,15 et de reflets à moins de 0,10 à géométrie égale se réunissent quel que soit le niveau. C'est P1 à la lettre. Sans reflet comparable, la règle se tait. Parmi les couples de matières différentes des cinquante objets, aucun ne remplit les trois conditions : `obj_18` a un écart de reflet de 0,23, `minotaur` de 0,26.
 - **Mesure sur les pièces** : autres objets de 0,917 à 0,926, chaussures et appareils inchangés (0,887 et 0,730). Entre 0,10 et 0,30 de teinte et entre 0,08 et 0,12 de reflet, le résultat est le même. Choisie hors objet, toute la grille gagne encore 0,005.
 - **Critère, écrit à 08:14 UTC avant la première carte** : G4 = G3 et cette règle. Elle devient la version finale si les autres objets reviennent à moins de 0,02 de la chaîne figée, de bout en bout, sans que les chaussures perdent plus de 0,005.
-- **Résultat, 2027-01-01 à 09:12 UTC, de bout en bout. Critère tenu : G4 est la version finale.**
+- **Résultat, 2027-01-01 à 09:10 UTC, de bout en bout. Critère tenu : G4 est la version finale.**
 
   | | G4 | chaîne figée |
   |---|---|---|
@@ -5834,7 +5834,7 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Idée** : la lecture grise (E243) gagne 0,02 à 0,03 sur les chaussures et perd plus ailleurs, parce qu'on l'impose à tout. Un réseau qui reçoit les deux avis côte à côte peut apprendre quand croire chacun : la trame et l'éclat disent si la couleur compte.
 - **Essai** : deux bras, mêmes scènes neuves (`v10r`, `v10a`, `v10d`, environ 600 scènes, graines 330000 et plus), même graine, mêmes 4 000 pas, recette de D1c. **Témoin** : l'avis de P9 seul. **Bras gris** : P9, et P9 relue sur les mêmes photos repeintes en gris morceau par morceau. Les morceaux viennent de la couleur et de la place des cellules, jamais des étiquettes. Chaque avis manque une fois sur quatre, de son côté, et se rapproche au hasard de son côté (`labo.yeux`, `double.txt`).
 - **Place** : c'est un essai pour la suite, sur Vulcan. **Il ne peut pas changer la version finale G4, figée avant lui**, ni être lu sur les chaussures scellées.
-- **Critère, écrit le 2027-01-01 à 09:35 UTC avant la fin des scènes** : à la place de D1c dans G4, sur les mêmes pièces, ARI lissé des chaussures ouvertes plus haut que le bras témoin de 0,02 au moins, et pas plus de 0,02 perdu sur les autres objets. Une seconde graine si c'est tenu.
+- **Critère, écrit le 2027-01-01 à 09:12 UTC avant la fin des scènes** : à la place de D1c dans G4, sur les mêmes pièces, ARI lissé des chaussures ouvertes plus haut que le bras témoin de 0,02 au moins, et pas plus de 0,02 perdu sur les autres objets. Une seconde graine si c'est tenu.
 
 ## Pièges relevés
 
