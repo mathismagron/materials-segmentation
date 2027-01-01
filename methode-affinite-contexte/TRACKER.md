@@ -5687,6 +5687,14 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 
   Les vingt-deux plis choisissent la même règle (0,35, 10, un quart). Elle ne sait pas si l'objet est une photo ou un rendu. Le palier fait presque aussi bien (0,827 sur les vingt-deux contre 0,839), par un tout autre chemin.
 - **Ce qui manque encore au critère d'E238** : `moka_pot` (0,807 pour 0,86), `minotaur` (0,863 pour 0,956), `plate` (0,960 pour 1,000) perdent 0,055 en moyenne avec `buddha`. Ce sont des coupures dans une même matière.
+- **Le même zéro rejoué sur la chaîne figée**, pour savoir à qui revient le gain, 2027-01-01 à 02:28 UTC, mesures gardées de la cinquième nuit, trente et un objets (neuf réels, vingt-deux rendus, mais pas le nouveau juge) :
+
+  | | règle choisie sans l'objet | la même règle pour tous | le meilleur zéro de chacun |
+  |---|---|---|---|
+  | chaîne figée, onze réseaux | 0,815 | 0,859 | 0,922 |
+  | D1c et P9 (G, trente et une lectures, dont le juge) | 0,839 | 0,856 | 0,903 |
+
+  Les deux listes d'objets ne sont pas les mêmes, donc les lignes ne se comparent qu'en gros. Mais la conclusion est nette : **l'essentiel du gain vient du zéro, pas du nouveau réseau**. La règle répare aussi la vieille chaîne (hérisson de 0,018 à 0,979). D1 garde deux choses pour lui : `obj_18` (0,990 au lieu de −0,004, aucun zéro ne le sauve dans la chaîne figée) et la simplicité, deux réseaux au lieu de onze. La règle est aussi moins stable sur la chaîne figée : un pli change de règle et `sneakers` y tombe à 0,470.
 
 ## Pièges relevés
 
