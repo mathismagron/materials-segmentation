@@ -5874,7 +5874,7 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Place** : c'est un essai pour la suite, sur Vulcan. **Il ne peut pas changer la version finale G4, figée avant lui**, ni être lu sur les chaussures scellées.
 - **Défaut trouvé au lancement, 10:50 UTC.** Les graines de 90000 et plus étaient réservées au contrôle. Les lots neufs, graines 300000 et plus, prenaient donc leurs modèles 3D dans la réserve de contrôle, et l'apprentissage refusait de les tirer. Corrigé dans `labo.apprendre` et `labo.sim2.produire` : la réserve va de 90000 à 99999. Le plan pour Vulcan, graines 200000 et plus, serait tombé dans le même trou. Conséquence : P14 (E245) et les deux bras d'ici ont appris sur les modèles du contrôle, 212 formes différentes pour 260 scènes dans `v10r`. Cela ne change pas la comparaison des deux bras, mais interdit de les juger sur `c8a` et `c8b`.
 - **Critère, écrit le 2027-01-01 à 09:12 UTC avant la fin des scènes** : à la place de D1c dans G4, sur les mêmes pièces, ARI lissé des chaussures ouvertes plus haut que le bras témoin de 0,02 au moins, et pas plus de 0,02 perdu sur les autres objets. Une seconde graine si c'est tenu.
-- **Résultat de la première graine, 2027-01-01 à 16:10 UTC. Critère manqué.** Trente-deux objets ouverts, pièces de G, chaîne complète sans les bords, note attendue :
+- **Résultat de la première graine, 2027-01-01 à 16:02 UTC. Critère manqué.** Trente-deux objets ouverts, pièces de G, chaîne complète sans les bords, note attendue :
 
   | | D1c (1 680 scènes) | témoin, 595 scènes | **bras gris, mêmes 595 scènes** |
   |---|---|---|---|
@@ -5972,7 +5972,7 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 
 - **Idée** : il manque à la tête de vrais objets à matières voisines, étiquetés. OLATverse en a 767, sans étiquettes de matière. La chaîne lit toutes les photos et toutes les lampes, la tête une seule photo. Là où la chaîne est sûre, elle peut étiqueter à la place d'un humain.
 - **Ce que cela demande** : que la chaîne ait raison là où la tête se trompe. Sinon la tête n'apprend que ses propres erreurs.
-- **Mesure, sans rien apprendre, 2027-01-01 à 16:25 UTC.** Nos vrais objets annotés, en évaluation seulement. Couples de pièces vus dans une même photo. Professeur : D1 et P9 sur toutes les vues, avec le doute d'E251. Élève : P9 dans une photo. « Sûr » : à plus de 2 du niveau de l'objet.
+- **Mesure, sans rien apprendre, 2027-01-01 à 16:12 UTC.** Nos vrais objets annotés, en évaluation seulement. Couples de pièces vus dans une même photo. Professeur : D1 et P9 sur toutes les vues, avec le doute d'E251. Élève : P9 dans une photo. « Sûr » : à plus de 2 du niveau de l'objet.
 
   | | fautes de la tête dans une photo | couples où le professeur est sûr | il a raison | fautes de la tête qu'il corrige | qu'il confirme à tort |
   |---|---|---|---|---|---|
@@ -5983,6 +5983,16 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
   Par objet, la part juste des couples sûrs va de 0,98 (`minotaur`) à 0,72 (hérisson) et 0,74 (baleine). Sur OpenIllumination, colonne calculée par moyenne des quatre objets.
 - **Lecture** : sur les objets pris comme MARTINE, le professeur corrige deux fois et demie plus de fautes qu'il n'en confirme. L'idée tient debout. Sur les peluches, non : il y enseignerait ses erreurs.
 - **Ce que cela ne dit pas** : qu'un élève ainsi formé ferait mieux sur un objet jamais vu. Aucun apprentissage n'a été fait, faute de vrais objets permis : ceux que nous avons sont des juges. C'est l'essai proposé dans `VULCAN.md`, avec un pilote et un point d'arrêt.
+
+### E254. Pilote : P9 apprend sur de vrais objets étiquetés par la chaîne
+
+- **But** : essayer en petit la proposition d'E253 avant de la mettre dans `VULCAN.md`. Programme : `labo.eleve`. La perte lit une table de couples de pièces, même, autre ou « pas sûr », et un couple tu ne pèse rien.
+- **Vrais objets permis** : huit d'OpenIllumination qui ne jugent rien (`obj_01`, `03`, `07`, `09`, `10`, `14`, `15`, `19`), 22 vues chacun, aucune étiquette humaine. Ils ont presque tous une seule matière : **ce n'est pas le jeu qu'il faudrait**, et je m'attends à un petit effet au mieux. Les objets non annotés de MARTINE seraient meilleurs, mais Dataverse refuse nos machines.
+- **Deux bras, même départ (P9), même graine, 2 000 pas** : P15, 40 % de vrais objets et 60 % de scènes simulées (`v10`), et P15t, scènes simulées seulement.
+- **Critère, écrit le 2027-01-01 à 16:20 UTC avant toute étiquette** :
+  1. la tête ne s'effondre pas : sur nos vrais objets annotés et sur les chaussures ouvertes, P15 perd moins de 0,01 d'aire sur P9
+  2. le signal est là si, sur MARTINE et Bonn, l'aire de P15 dépasse celle de P15t de 0,01 au moins, et si la note attendue des cinq vrais objets monte de 0,02
+  3. sans le point 2, la recette n'est dite que « prête et sans danger », pas prouvée.
 
 ## Pièges relevés
 
