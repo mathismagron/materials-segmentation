@@ -5944,11 +5944,20 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
   | **cinq objets d'OpenIllumination** | **0,721** | **0,721** | 0,404 | non lu en entier |
 
   G5 gagne 0,040 sur les vrais objets, il fallait 0,02. Mais elle perd 0,022 sur les chaussures de synthèse, et il fallait 0,02 au plus. La note attendue n'annonçait que 0,006.
-- **Le bruit, mesuré sans le vouloir** : la même chaîne figée, relue deux fois des photos à la carte, donne 0,863 puis 0,989 sur `moka_pot`, et 0,766 puis 0,745 sur `sneakers`. **Sur cinq objets, un écart de 0,03 entre deux versions ne prouve rien.** G5 et la chaîne figée ne se départagent donc pas sur le réel.
+- **Relue une seconde fois, de zéro, 2027-01-01 à 17:20 UTC.** Dossiers neufs, mêmes poses, mêmes poids, toutes les étapes refaites :
+
+  | Cinq vrais objets | première lecture | seconde lecture |
+  |---|---|---|
+  | G4 | 0,869 | 0,868 |
+  | G5 | 0,909 | 0,910 |
+  | chaîne figée | 0,937 | 0,938 |
+
+  Aucun objet ne bouge de plus de 0,008. **Sur la même machine, une lecture se reproduit.** J'avais d'abord écrit l'inverse, parce que `moka_pot` faisait 0,863 la veille et 0,989 cette nuit avec la chaîne figée. Cet écart vient donc d'ailleurs, d'une autre machine ou d'un autre état des fichiers, je ne sais pas lequel.
+- **L'avance de la chaîne figée sur nos vrais objets (+0,028 sur G5, +0,069 sur G4) n'est pas du bruit de lecture.** Elle tient à deux objets, `moka_pot` (0,989 et 0,885) et `sneakers` (0,745 et 0,707). Cinq objets de développement, qui ont réglé la chaîne figée pendant quatre missions, ne disent pas ce qu'elle vaudrait sur un objet neuf.
 - **Quelle version conseiller :**
-  - **photos prises comme MARTINE ou Bonn, lampes du côté de la caméra : la chaîne figée `chaine_p9zq`.** Elle est devant sur la moyenne réelle et sur `sneakers`, la seule vraie chaussure, et rien ne prouve qu'une autre fasse mieux.
+  - **photos prises comme MARTINE ou Bonn, lampes du côté de la caméra : la chaîne figée `chaine_p9zq`.** Elle est devant sur la moyenne réelle et sur `sneakers`, la seule vraie chaussure, et ce résultat se reproduit.
   - **lampes tout autour de l'objet : G4 ou G5**, qui y font 0,72 contre 0,40. C'est le cas d'OLATverse.
-  - **si le temps de calcul compte** : G5, trois à cinq fois plus rapide, sans perte prouvée sur le réel.
+  - **si le temps de calcul compte, ou pour des chaussures de synthèse** : G5 ou G4, trois à cinq fois plus rapides.
 - **Mêler les deux chaînes, rejeté, 13:50 UTC.** Sur les pièces de G, somme des onze avis de la chaîne figée et de D1c, treize objets, notes attendues au zéro relatif : chaussures 0,828 pour la somme figée, 0,838 à 0,844 avec D1c en plus, 0,849 pour D1c et P9 seuls. Trois vrais objets : 0,539, 0,540 à 0,551 et 0,743. Au zéro relatif, la somme figée perd `moka_pot` : elle ne tient qu'avec son propre niveau (−0,6).
 - **Lire D1 par ses descriptions moyennées plutôt que par les points de la chaîne, rejeté.** L'aire monte (0,835 à 0,860 sur le réel, 0,836 à 0,856 en synthèse), mais pas les cartes : 0,902 contre 0,883 sur quatre vrais objets, 0,613 contre 0,705 sur trois chaussures difficiles.
 - **Quelle entrée trompe D1 sur le réel ? Aucune en particulier.** Lu sans jetons de lampes, sans avis visuel, sans couleur, sans mesures de reflet ou sans forme, il reste entre 0,84 et 0,86 d'aire sur MARTINE et Bonn. `minotaur` résiste à tous nos réseaux physiques (0,71 à 0,78), quand P9 y fait 0,95.
