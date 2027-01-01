@@ -10,9 +10,24 @@ suivi et les expériences dans [`TRACKER.md`](TRACKER.md).
 
 ## État
 
-Au 2026-12-31 : piste en cours, non validée. Résumé de la dernière mission, avec la liste de toutes les fautes et leur cause, dans [`BILAN_NUIT5.md`](BILAN_NUIT5.md). Détail dans le [suivi](TRACKER.md) (E155 à E226). Mission d'avant : [`BILAN_NUIT4.md`](BILAN_NUIT4.md).
+Au 2027-01-01 : piste en cours, non validée. Résumé de la dernière mission dans [`BILAN_NUIT6.md`](BILAN_NUIT6.md), détail dans le [suivi](TRACKER.md) (E230 à E256). Missions d'avant : [`BILAN_NUIT5.md`](BILAN_NUIT5.md), [`BILAN_NUIT4.md`](BILAN_NUIT4.md).
 
-**Version conseillée : la chaîne figée du 31 décembre, `chaine_p9zq`.** Trois réseaux physiques (t13, M1, N115) et la moyenne de cinq têtes sur DINOv3, dont deux lisent au pixel et ont vu de vrais tissus en plusieurs coloris (P9, P9b). L'objet est découpé en une centaine de pièces, réunies d'après la somme des avis et la trame lue dans le relief. Deux règles sans apprentissage : un décor se recolle quand les reflets sont les mêmes, et deux métaux se séparent par la couleur de leur reflet au pic. Une seule carte 3D par objet, niveau -0,6. Poids, réglages et empreintes : `nuit5-e111/chaine_figee/` sur le dépôt de données.
+**Quelle version prendre :**
+
+| Vos photos | Version | ARI mesuré |
+|---|---|---|
+| lampes du côté de la caméra, comme MARTINE ou Bonn | la chaîne figée, `chaine_p9zq`, décrite plus bas | 0,94 sur cinq vrais objets, contre 0,91 pour G5 |
+| lampes tout autour de l'objet | `chaine_G5` : un réseau physique qui lit les lampes une à une (D1c), une tête visuelle (P9), un seuil propre à chaque objet | 0,72 sur cinq vrais objets, contre 0,40 pour la figée |
+| chaussures de synthèse, ou vitesse | `chaine_G4` | 0,946 sur douze chaussures scellées, contre 0,915 |
+| une vraie chaussure, un objet à beaucoup de matières, si ses photos peuvent être montrées à un modèle fermé | `chaine_G6o` : G5 et l'avis plafonné d'Opus sur les pièces | `sneakers` 0,838 et 0,820, contre 0,745. Objets sans sens 0,974. `moka_pot` y perd : 0,807 |
+
+**Ses limites** : aucune chaussure n'a zéro faute. Un métal poli et brossé reste coupé. Une seule vraie chaussure juge, et c'est un objet de développement. G6o dépend d'un modèle fermé, et aucun modèle ouvert ne le remplace encore sur les chaussures (E255, E256). Suite : [`VULCAN.md`](VULCAN.md) et [`OLATVERSE.md`](OLATVERSE.md).
+
+**Lire un objet** : `bash labo/reel/chaine.sh <objet> labo/reel/chaine_<version>.env <jeu>:<tier>:<poses>:<objet>`. G4, G5 et G6o demandent d'avoir lu `chaine_G` avant, avec `GARDER=pieces`. Pour G6o, voir [`labo/reel/reponses_opus/LISEZMOI.md`](labo/reel/reponses_opus/LISEZMOI.md).
+
+### La chaîne figée du 31 décembre
+
+**`chaine_p9zq`.** Trois réseaux physiques (t13, M1, N115) et la moyenne de cinq têtes sur DINOv3, dont deux lisent au pixel et ont vu de vrais tissus en plusieurs coloris (P9, P9b). L'objet est découpé en une centaine de pièces, réunies d'après la somme des avis et la trame lue dans le relief. Deux règles sans apprentissage : un décor se recolle quand les reflets sont les mêmes, et deux métaux se séparent par la couleur de leur reflet au pic. Une seule carte 3D par objet, niveau -0,6. Poids, réglages et empreintes : `nuit5-e111/chaine_figee/` sur le dépôt de données.
 
 | ARI de la carte 3D | t13 | chaîne du 29 décembre (E140) | chaîne du 30 décembre | **conseillée** |
 |---|---|---|---|---|

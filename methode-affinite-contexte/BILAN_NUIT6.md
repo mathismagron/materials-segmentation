@@ -1,12 +1,15 @@
 # Bilan de la sixième phase : les chaussures, et n'importe quel appareil
 
-Du 2026-12-31 au 2027-01-01, branche `exp/E230-chaussures`, fiches E230 à E252 de [`TRACKER.md`](TRACKER.md). Suite de [`BILAN_NUIT5.md`](BILAN_NUIT5.md). Lisible sans avoir rien suivi.
+Du 2026-12-31 au 2027-01-01, branche `exp/E230-chaussures`, fiches E230 à E256 de [`TRACKER.md`](TRACKER.md). Suite de [`BILAN_NUIT5.md`](BILAN_NUIT5.md). Lisible sans avoir rien suivi.
 
 Les notes sont des ARI : 1 veut dire que la carte est celle de la vérité, 0 qu'elle ne vaut pas mieux que le hasard. Une matière est « pure » quand 80 % de sa surface tient dans un groupe, et que ce groupe est fait d'elle à 80 %.
 
 ## L'essentiel
 
-- **Le but n'est pas atteint.** Aucune chaussure n'a zéro faute, et `sneakers`, la seule vraie, n'a pas progressé.
+- **Le but n'est pas atteint** : aucune chaussure n'a zéro faute. **Mais la vraie chaussure a enfin bougé** : `sneakers` passe de 0,75 à **0,83**, et de 6 à 11 matières pures sur 14 (9 avec la seconde graine).
+- **Ce qui l'a fait bouger : un grand modèle de vision et langage, comme avis de plus.** Il voit l'objet entier, ses pièces numérotées, des gros plans sous trois lampes et le relief, et dit lesquelles sont de la même matière. Son avis s'ajoute au nôtre avec un plafond : là où nos mesures sont nettes, elles gardent le dernier mot.
+- **Il marche aussi sur des objets sans aucun sens** : huit formes aux matières posées au hasard passent de 0,95 à 0,97. Sans plafond, il échouait sur l'une d'elles (0,55 sur les pièces, contre 0,94 pour nos mesures).
+- **Réserve forte : ce modèle est Opus, fermé.** Les trois meilleurs modèles ouverts qui tiennent sur une L40S n'y arrivent pas encore sur les chaussures. @@A8_BILAN@@
 - **Sur des chaussures de synthèse jamais vues, la nouvelle version gagne, et c'est prouvé.** Douze chaussures scellées, sous deux appareils, lues une seule fois : **0,946**, contre 0,915 pour la chaîne figée et 0,823 pour t13. La pire fait 0,877, contre 0,605 et 0,387. 111 matières pures sur 134, contre 103 et 74.
 - **Sur de vraies photos, elle ne gagne pas.** Cinq vrais objets, lus deux fois de zéro avec le même résultat : 0,94 pour la chaîne figée, 0,91 pour G5, 0,87 pour G4. Sur `sneakers` : 0,75, 0,71 et 0,72. **Sur des photos prises comme MARTINE, je conseille donc de garder la chaîne figée.**
 - **Sur un autre appareil, elle gagne nettement, avec peu d'objets.** Cinq objets d'OpenIllumination : 0,72 contre 0,40. Le chapeau `obj_18` passe de −0,01 à 0,99, le hérisson de 0,02 à 0,97. Mais le champignon baisse de 0,92 à 0,66, et la baleine reste fausse.
@@ -20,6 +23,7 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de la vérité, 0 qu
 |---|---|---|
 | lampes du côté de la caméra, comme MARTINE ou Bonn | **la chaîne figée, `chaine_p9zq`** | 0,94 contre 0,91 (G5) et 0,87 (G4) sur nos cinq vrais objets. Elle y a été réglée pendant quatre missions, ce qui la flatte |
 | lampes tout autour de l'objet, comme OpenIllumination ou OLATverse | **G5, `chaine_G5`** | 0,72 contre 0,40. G5 et G4 y sont à égalité, et G5 fait mieux que G4 sur le réel |
+| une vraie chaussure, ou un objet à beaucoup de matières, si l'on accepte de montrer ses photos à un modèle fermé | **G6o, `chaine_G6o`** | `sneakers` 0,84 et 0,82, contre 0,75. Les autres appareils 0,77 contre 0,72. Pas pour du métal poli et brossé : `moka_pot` y perd |
 | chaussures de synthèse, ou beaucoup d'objets à lire vite | **G4, `chaine_G4`** | 0,95 contre 0,92 sur les chaussures scellées, trois à cinq fois plus rapide |
 
 ## Ce qui est prouvé, et ce qui ne l'est pas
@@ -28,7 +32,9 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de la vérité, 0 qu
 |---|---|---|
 | **Prouvé** | G4 bat la chaîne figée (+0,031, de +0,002 à +0,066) et t13 (+0,123, de +0,065 à +0,190) sur des chaussures de synthèse jamais vues | douze chaussures scellées, vingt-quatre lectures, une seule ouverture, attentes écrites avant |
 | **Prouvé** | elle tient aussi sous des lampes tout autour, en photos 8 bits et sur un maillage reconstruit : 0,939 contre 0,897 | les mêmes, appareil (b) |
-| Pas prouvé | un gain sur une vraie chaussure. `sneakers` dit même l'inverse, dans le bruit | une seule vraie chaussure, et elle a guidé quatre missions |
+| **Mesuré deux fois** | le modèle de vision fait gagner 0,12 à `sneakers` sur G5 et 0,08 sur la chaîne figée, sans rien perdre sur les chaussures de Blender ni sur OpenIllumination | deux graines, des photos à la carte, aucun réglage fait sur elle. Une seule vraie chaussure, et de développement |
+| Critère manqué | la moyenne des vrais objets ne passe pas la chaîne figée, à cause de `moka_pot` (0,81 contre 0,99). `minotaur` et `buddha` n'ont pas pu être lus : leurs images ne sortent pas d'ici | trois objets sur cinq |
+| Pas prouvé | que ce gain existe sur une autre vraie chaussure | il faut OLATverse |
 | Pas prouvé | que G5 vaut mieux que G4 ou que la chaîne figée sur de vraies photos | cinq objets, tous de développement |
 | Pas prouvé | qu'elle tient sur n'importe quel appareil | cinq objets d'OpenIllumination, tous de développement, dont deux échouent |
 | Pas atteint | zéro faute là où la vérité est sûre | sur les scellées, 23 matières sur 134 ne sont pas pures |
@@ -51,6 +57,17 @@ ARI moyen, et la pire note entre parenthèses.
 
 Quatre notes de la chaîne figée sur les peluches et sept sur les chaussures de développement viennent des lectures de la veille. Les `dev2` et `dev3` de la chaîne figée viennent de la cinquième phase (E226).
 
+**Avec l'avis plafonné du modèle de vision (G6o)**, sur les objets dont les photos peuvent sortir :
+
+| | chaîne figée | G5 | **G6o** |
+|---|---|---|---|
+| **`sneakers`**, vraie chaussure, deux graines | 0,745 | 0,707 | **0,838 et 0,820** |
+| `moka_pot` | **0,989** | 0,885 | 0,807 et 0,807 |
+| `plate` | 1,000 | 1,000 | 0,998 |
+| OpenIllumination, cinq | 0,404 | 0,721 | **0,767** |
+| chaussures de Blender, quatre, deux graines | 0,881 | 0,914 | **0,937 et 0,937** |
+| objets sans sens du banc, huit | non lu | 0,947 | **0,974** |
+
 | Chaussures scellées | t13 | chaîne figée | G4 | G5 |
 |---|---|---|---|---|
 | matières pures sur 134 | 74 | 103 | 111 | **112** |
@@ -64,7 +81,10 @@ Quatre notes de la chaîne figée sur les peluches et sept sur les chaussures de
 4. **Sur le réel, le défaut principal n'est pas de couper, c'est de trop rapprocher.** Entre deux matières de nos vrais objets, la tête visuelle donne +0,8 à +1,5, contre −0,9 à −1,8 sur les rendus. Ce n'est ni la photo réelle (−5,0 sur de vraies scènes du MIT), ni les tissus blancs voisins (−2,8), ni le contexte, ni le mélange des vues : chacune de ces hypothèses a été testée et réfutée.
 5. **L'avis physique se trompe sur ce qui brille, en vrai seulement.** Lui donner moitié moins de poids là où une pièce brille gagne 0,04 sur les cinq vrais objets (G5).
 6. **P1 prise à la lettre est une bonne règle.** Deux groupes de même avis, de même teinte et de même reflet sont la même matière, quel que soit le seuil. La jeep passe de 0,79 à 1,00.
-7. **Une lecture n'est pas une mesure.** Une seule réunion de deux groupes fait bouger un objet de 0,1 à 0,3. Je compare donc des notes attendues sous de petites secousses, puis je vérifie de bout en bout. Relue de zéro, chaque version retombe à 0,002 près de sa moyenne.
+7. **Reconnaître l'objet aide, et trompe.** Le modèle regarde bien la matière : privé des photos, il tombe de 0,92 à 0,51 sur `sneakers`. Mais il confond un mat et un satiné dont les couleurs se croisent, ce que nos lampes voient. D'où le plafond.
+8. **Un arbitre pour les seuls cas douteux ne sert à rien.** Là où le regroupement se trompe, nos mesures se croient sûres.
+9. **Un modèle ouvert a besoin de réfléchir, et de voir l'objet entier.** Sans réflexion, ou couple par couple, il dit presque toujours « pareil ».
+10. **Une lecture n'est pas une mesure.** Une seule réunion de deux groupes fait bouger un objet de 0,1 à 0,3. Je compare donc des notes attendues sous de petites secousses, puis je vérifie de bout en bout. Relue de zéro, chaque version retombe à 0,002 près de sa moyenne.
 
 ## Ce qui a échoué
 
@@ -78,7 +98,10 @@ Quatre notes de la chaîne figée sur les peluches et sept sur les chaussures de
 | Lire sans aucune couleur (E243) | chaussures +0,01 à +0,03, autres −0,06 à −0,14 | éteinte par défaut |
 | Huit fois plus de scènes (E242) | rien une fois la tête visuelle à côté | pas de grand lot |
 | Tête visuelle réapprise sur deux appareils (E245) | rien au tiers | arrêtée |
-| Réseau qui lit en couleur et en gris (E249) | @@GRIS_ECHEC@@ |
+| Réseau qui lit en couleur et en gris (E249) | chaussures 0,864 contre 0,862, le gain ailleurs tient à un seul objet. Seconde graine non finie | critère manqué |
+| La chaîne professeur de la tête visuelle, sur de vrais objets (E254) | l'aire baisse de 0,905 à 0,888 sur MARTINE et Bonn | arrêtée |
+| Modèles de vision ouverts tels quels (E255) | 0,75 à 0,78 seuls sur les chaussures, contre 0,85 pour notre chaîne | pas adoptés |
+| Une question par couple de pièces (E255) | 0,39 sur les chaussures | rejetée |
 | Estimateur public de rugosité et de métal (E250) | aide `sneakers`, abîme presque tout le reste | rejeté |
 | Métrique propre à chaque objet, votes, moyennes de réseaux, fusion des deux chaînes (E239, E248, E250, E251) | moins de 0,02, ou pire | rejetés |
 
@@ -97,7 +120,7 @@ Quatre notes de la chaîne figée sur les peluches et sept sur les chaussures de
 
 ## Suite conseillée
 
-1. **OLATverse, dès que l'accès arrive.** Vingt-deux vraies chaussures sous 331 lampes. Tout est prêt : lecteur, tests, ordre d'annotation, moitié à sceller ([`OLATVERSE.md`](OLATVERSE.md)). C'est le seul juge qui peut dire si le gain des chaussures de synthèse est vrai.
+1. **Lire OLATverse avec G6o, dès que l'accès arrive**, si sa licence permet de montrer ses photos à un modèle fermé. Vingt-deux vraies chaussures sous 331 lampes. Tout est prêt : lecteur, tests, ordre d'annotation, moitié à sceller ([`OLATVERSE.md`](OLATVERSE.md)). C'est le seul juge qui peut dire si le gain des chaussures de synthèse est vrai.
 2. **Annoter `obj_06`, `obj_08` et `obj_20`.** Leurs maillages sont reconstruits et publiés, aucun réseau ne les a lus.
 3. **Ne lancer sur Vulcan que de petits essais à critère**, dans l'ordre de [`VULCAN.md`](VULCAN.md).
 
