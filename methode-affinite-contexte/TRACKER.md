@@ -5968,6 +5968,22 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Deuxième hypothèse, réfutée** : dans nos montages, chaque morceau avait son propre ombrage, et une cassure de lumière annonçait chaque frontière. Avec un seul relief pour tout l'objet (`--continu`), la note ne bouge pas. Ce n'était pas un raccourci.
 - **Conclusion** : au-dessus de 0,90, un lot n'apprend rien. Piste fermée sans apprentissage. Sur `sneakers`, les deux plus grosses fautes sont d'ailleurs un film contre une coque, deux plastiques lisses, et une maille ajourée contre un tissu, pas deux tissus pleins.
 
+### E253. La chaîne peut-elle servir de professeur à la tête, sur de vrais objets sans annotation ?
+
+- **Idée** : il manque à la tête de vrais objets à matières voisines, étiquetés. OLATverse en a 767, sans étiquettes de matière. La chaîne lit toutes les photos et toutes les lampes, la tête une seule photo. Là où la chaîne est sûre, elle peut étiqueter à la place d'un humain.
+- **Ce que cela demande** : que la chaîne ait raison là où la tête se trompe. Sinon la tête n'apprend que ses propres erreurs.
+- **Mesure, sans rien apprendre, 2027-01-01 à 16:25 UTC.** Nos vrais objets annotés, en évaluation seulement. Couples de pièces vus dans une même photo. Professeur : D1 et P9 sur toutes les vues, avec le doute d'E251. Élève : P9 dans une photo. « Sûr » : à plus de 2 du niveau de l'objet.
+
+  | | fautes de la tête dans une photo | couples où le professeur est sûr | il a raison | fautes de la tête qu'il corrige | qu'il confirme à tort |
+  |---|---|---|---|---|---|
+  | MARTINE et Bonn, quatre objets | 23 % | 50 % | **94 %** | **26 %** | 10 % |
+  | OpenIllumination, quatre objets | 31 % | 47 % | 84 % | 14 % | 20 % |
+  | chaussures de synthèse | 13 % | 82 % | 95 % | 35 % | 23 % |
+
+  Par objet, la part juste des couples sûrs va de 0,98 (`minotaur`) à 0,72 (hérisson) et 0,74 (baleine). Sur OpenIllumination, colonne calculée par moyenne des quatre objets.
+- **Lecture** : sur les objets pris comme MARTINE, le professeur corrige deux fois et demie plus de fautes qu'il n'en confirme. L'idée tient debout. Sur les peluches, non : il y enseignerait ses erreurs.
+- **Ce que cela ne dit pas** : qu'un élève ainsi formé ferait mieux sur un objet jamais vu. Aucun apprentissage n'a été fait, faute de vrais objets permis : ceux que nous avons sont des juges. C'est l'essai proposé dans `VULCAN.md`, avec un pilote et un point d'arrêt.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).

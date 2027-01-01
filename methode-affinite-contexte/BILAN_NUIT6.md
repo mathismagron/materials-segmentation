@@ -1,57 +1,76 @@
 # Bilan de la sixième phase : les chaussures, et n'importe quel appareil
 
-Du 2026-12-31 au 2027-01-01, branche `exp/E230-chaussures`, fiches E230 à E249 de [`TRACKER.md`](TRACKER.md). Suite de [`BILAN_NUIT5.md`](BILAN_NUIT5.md). Lisible sans avoir rien suivi.
+Du 2026-12-31 au 2027-01-01, branche `exp/E230-chaussures`, fiches E230 à E252 de [`TRACKER.md`](TRACKER.md). Suite de [`BILAN_NUIT5.md`](BILAN_NUIT5.md). Lisible sans avoir rien suivi.
 
 Les notes sont des ARI : 1 veut dire que la carte est celle de la vérité, 0 qu'elle ne vaut pas mieux que le hasard. Une matière est « pure » quand 80 % de sa surface tient dans un groupe, et que ce groupe est fait d'elle à 80 %.
 
 ## L'essentiel
 
-- **Le but n'est pas atteint.** Aucune chaussure n'a zéro faute, et le reste n'est pas à 98 %. `sneakers`, la seule vraie chaussure, fait 0,72 avec la nouvelle version, contre 0,77 avec l'ancienne.
-@@SCELLE_ESSENTIEL@@
-- **La méthode est bien plus simple** : deux avis au lieu de onze, et une lecture trois à cinq fois plus rapide. Un réseau physique, D1, qui lit un ensemble de lampes quelconque, et une tête visuelle, P9.
-- **Elle tient mieux sur un autre appareil.** Quatre objets d'OpenIllumination : 0,68 contre 0,28. Le chapeau `obj_18` passe de −0,01 à 0,99, le hérisson de 0,02 à 0,97. Mais le champignon baisse de 0,92 à 0,65, et la baleine reste fausse. Bronze et marbre sous des flashs tout autour : 0,87 et 0,98.
-- **Elle perd un peu ailleurs** : 0,932 contre 0,948 sur vingt-trois autres objets, et 0,906 contre 0,956 sur les quatre vrais.
-- **Ce qui a le plus compté n'est pas un réseau, c'est le seuil.** Il était le même pour tous les objets. Il dépend maintenant de l'étendue des avis de chacun, sans vérité à regarder. Il répare une partie de l'ancienne chaîne à lui seul.
-- **Nos pièces de surface sont presque parfaites** : si chacune prenait sa vraie matière, `sneakers` ferait 0,98 avec ses 14 matières. Toutes les fautes viennent de leur regroupement.
-- **Agrandir ne sert plus à rien**, c'est mesuré cinq fois en petit. Le plan Vulcan en tient compte.
+- **Le but n'est pas atteint.** Aucune chaussure n'a zéro faute, et `sneakers`, la seule vraie, n'a pas progressé.
+- **Sur des chaussures de synthèse jamais vues, la nouvelle version gagne, et c'est prouvé.** Douze chaussures scellées, sous deux appareils, lues une seule fois : **0,946**, contre 0,915 pour la chaîne figée et 0,823 pour t13. La pire fait 0,877, contre 0,605 et 0,387. 111 matières pures sur 134, contre 103 et 74.
+- **Sur de vraies photos, elle ne gagne pas.** @@REEL_ESSENTIEL@@
+- **Sur un autre appareil, elle gagne nettement, avec peu d'objets.** Cinq objets d'OpenIllumination : 0,72 contre 0,40. Le chapeau `obj_18` passe de −0,01 à 0,99, le hérisson de 0,02 à 0,97. Mais le champignon baisse de 0,92 à 0,66, et la baleine reste fausse.
+- **Elle est bien plus simple** : deux avis au lieu de onze, trois à cinq fois plus rapide.
+- **Le mur est le réel, et il n'est pas seulement visuel.** Sur MARTINE et Bonn, la tête visuelle trie presque aussi bien le réel que la synthèse (0,91 et 0,93 d'aire). L'avis physique, lui, s'effondre (0,84 et 0,92), surtout sur le métal et le brillant.
+- **Agrandir ne sert à rien**, et aucun entraînement visuel n'a passé son critère en petit. Le plan Vulcan le dit, et propose autre chose.
+
+## Quelle version utiliser
+
+| Vos photos | Version | Pourquoi |
+|---|---|---|
+@@CONSEIL@@
 
 ## Ce qui est prouvé, et ce qui ne l'est pas
 
-@@PREUVES@@
+| | Ce que l'on peut dire | Sur quoi cela repose |
+|---|---|---|
+| **Prouvé** | G4 bat la chaîne figée (+0,031, de +0,002 à +0,066) et t13 (+0,123, de +0,065 à +0,190) sur des chaussures de synthèse jamais vues | douze chaussures scellées, vingt-quatre lectures, une seule ouverture, attentes écrites avant |
+| **Prouvé** | elle tient aussi sous des lampes tout autour, en photos 8 bits et sur un maillage reconstruit : 0,939 contre 0,897 | les mêmes, appareil (b) |
+| Pas prouvé | un gain sur une vraie chaussure. `sneakers` dit même l'inverse, dans le bruit | une seule vraie chaussure, et elle a guidé quatre missions |
+| Pas prouvé | que G5 vaut mieux que G4 ou que la chaîne figée sur de vraies photos | cinq objets, tous de développement |
+| Pas prouvé | qu'elle tient sur n'importe quel appareil | cinq objets d'OpenIllumination, tous de développement, dont deux échouent |
+| Pas atteint | zéro faute là où la vérité est sûre | sur les scellées, 23 matières sur 134 ne sont pas pures |
+| Pas atteint | des contours à 0,5 mm partout : F de 0,90 sous l'appareil de MARTINE, 0,71 sous l'autre | les mêmes |
+| Pas atteint | 98 % sur le reste : 0,932, contre 0,948 pour la chaîne figée | vingt-trois autres objets |
 
-## Les notes, lues des photos à la carte par une seule commande
+## Les notes, des photos à la carte, par une seule commande
 
 @@NOTES@@
 
 ## Ce que j'ai compris
 
-1. **Le zéro des avis dépend de l'objet.** Sur de vraies photos tout se ressemble plus que sur nos scènes, et le seuil juste s'y déplace d'environ trois. L'étendue des avis de l'objet le dit : sa cote avec lui-même, moins 0,35 fois l'écart jusqu'au quart le plus bas. Vingt-deux plis sur vingt-deux ont choisi cette règle.
-2. **La couleur est la première cause de faute des chaussures.** Une même matière perd quatre points de cote quand sa couleur change. Repeindre chaque pièce du même gris avant de relire la photo répare vraiment ces cas, et en casse d'autres : ailleurs, la couleur aide à séparer bronze et marbre. C'est exactement ce que dit `PROJET.md`.
-3. **P1 prise à la lettre est une bonne règle.** Deux groupes de même avis, de même teinte et de même reflet à géométrie égale sont la même matière, quel que soit le seuil. Parmi les couples faux de cinquante objets, aucun ne remplit ces conditions. La jeep passe de 0,79 à 1,00.
-4. **Une règle simple peut valoir un réseau.** L'épreuve du décor, trois lignes de physique de la mission précédente, vaut 0,034 sur les chaussures.
-5. **Nos juges se contredisent.** Les chaussures de synthèse disent +0,08, `sneakers` dit −0,04. Tant qu'il n'existe qu'une vraie chaussure, on ne saura pas qui a raison.
+1. **Le zéro des avis dépend de l'objet.** Sur de vraies photos tout se ressemble plus, et le seuil juste s'y déplace d'environ trois. L'étendue des avis de l'objet le dit, sans vérité. Cette règle répare une partie de l'ancienne chaîne à elle seule.
+2. **Nos pièces de surface sont presque parfaites.** Si chacune prenait sa vraie matière, `sneakers` ferait 0,98 avec ses quatorze matières. Toutes les fautes viennent de leur regroupement.
+3. **La couleur est la première cause de faute des chaussures.** Une même matière perd quatre points de cote quand sa couleur change. Repeindre chaque pièce du même gris avant de relire la photo répare ces cas et en casse d'autres : ailleurs, la couleur aide à séparer bronze et marbre.
+4. **Sur le réel, le défaut principal n'est pas de couper, c'est de trop rapprocher.** Entre deux matières de nos vrais objets, la tête visuelle donne +0,8 à +1,5, contre −0,9 à −1,8 sur les rendus. Ce n'est ni la photo réelle (−5,0 sur de vraies scènes du MIT), ni les tissus blancs voisins (−2,8), ni le contexte, ni le mélange des vues : chacune de ces hypothèses a été testée et réfutée.
+5. **L'avis physique se trompe sur ce qui brille, en vrai seulement.** Lui donner moitié moins de poids là où une pièce brille gagne 0,04 sur les cinq vrais objets (G5).
+6. **P1 prise à la lettre est une bonne règle.** Deux groupes de même avis, de même teinte et de même reflet sont la même matière, quel que soit le seuil. La jeep passe de 0,79 à 1,00.
+7. **Une lecture n'est pas une mesure.** @@BRUIT@@
 
 ## Ce qui a échoué
 
 | Piste | Mesure | Décision |
 |---|---|---|
 | Vraies photos d'une seule matière à l'apprentissage (E235) | le réseau réunit tout sur le chapeau | retirée |
-| Recentrer les têtes par une répétition simulée (E234) | le zéro est juste en simulation, faux de deux en photo | abandonnée |
-| Montages d'OpenIllumination et scènes du MIT pour P9 (E240) | P9 y fait déjà 0,98 | fermée en vingt minutes |
-| Rendre aux couples ce que la couleur leur prend (E241) | 0,789 contre 0,852 | rejetée |
-| Lire sans aucune couleur (E243) | chaussures +0,013 à +0,029, autres −0,06 à −0,14 | éteinte par défaut |
-| Huit fois plus de scènes (E242) | rien sur nos objets | pas de grand lot sur Vulcan |
-| Moyennes de réseaux, votes, niveau le plus stable (E239, E241, E243) | moins de 0,01 | rejetées |
-| P9 réapprise sur la loi à deux appareils (E245) | rien au tiers | arrêtée |
-@@GRIS_ECHEC@@
+| Recentrer les têtes par une répétition simulée (E234) | juste en simulation, faux de deux en photo | abandonnée |
+| Vraies scènes et vrais montages pour la tête (E240) | elle y fait déjà 0,98 | fermée en vingt minutes |
+| Vrais tissus voisins pour la tête (E252) | elle y fait déjà 0,95 | fermée sans apprendre |
+| Corriger la couleur après coup, cinq façons (E241, E250) | rien, ou pire | rejetées |
+| Lire sans aucune couleur (E243) | chaussures +0,01 à +0,03, autres −0,06 à −0,14 | éteinte par défaut |
+| Huit fois plus de scènes (E242) | rien une fois la tête visuelle à côté | pas de grand lot |
+| Tête visuelle réapprise sur deux appareils (E245) | rien au tiers | arrêtée |
+| Réseau qui lit en couleur et en gris (E249) | @@GRIS_ECHEC@@ |
+| Estimateur public de rugosité et de métal (E250) | aide `sneakers`, abîme presque tout le reste | rejeté |
+| Métrique propre à chaque objet, votes, moyennes de réseaux, fusion des deux chaînes (E239, E248, E250, E251) | moins de 0,02, ou pire | rejetés |
 
 ## Ce que j'ai cru à tort
 
-- **Que les appareils étaient le problème.** Mon juge devait faire tomber l'ancienne chaîne sous des lampes tout autour. Elle y fait 0,88, mieux que sous MARTINE. Ce qui la fait échouer sur OpenIllumination est ailleurs, sans doute dans les fibres des peluches.
-- **Que le nouveau réseau expliquait le gain.** Rejoué sur l'ancienne chaîne, le nouveau seuil en donnait presque autant sur nos vieux objets. Il a fallu le duel au même seuil, sur des chaussures neuves, pour voir la part du réseau.
-- **Mon outil rapide oubliait deux étapes de la vraie chaîne** pendant six heures. Les conclusions ont tenu une fois refaites, mais j'ai failli en publier de fausses.
-- **Les noms des matières du juge étaient décalés d'un rang.** Une « semelle de cuir confondue avec la laque » était du daim confondu avec du simili.
-- **Que nos scènes manquaient de matières mesurées.** La moitié en est pleine.
+- **Que les lampes étaient la cause de l'échec ailleurs.** Mon juge devait faire tomber la chaîne figée sous des lampes tout autour. Elle y fait presque aussi bien.
+- **Que l'écart sur le réel venait surtout de la partie visuelle.** C'est l'avis physique qui s'y effondre.
+- **Que la moyenne des vues effaçait le contraste.** Je l'ai écrit, puis réfuté une demi-heure plus tard.
+- **Mon outil rapide oubliait deux étapes de la vraie chaîne** pendant six heures. Les conclusions ont tenu une fois refaites.
+- **Les noms des matières du juge étaient décalés d'un rang**, et les graines hautes prenaient les modèles du contrôle. Le plan Vulcan d'hier aurait tourné à vide.
+- **J'ai surchargé la carte, puis rempli le disque.** Deux heures perdues, des lectures à refaire, aucune note faussée.
 
 ## Où le temps est passé, et ce que cela a coûté
 
@@ -59,6 +78,8 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de la vérité, 0 qu
 
 ## Suite conseillée
 
-@@SUITE@@
+1. **OLATverse, dès que l'accès arrive.** Vingt-deux vraies chaussures sous 331 lampes. Tout est prêt : lecteur, tests, ordre d'annotation, moitié à sceller ([`OLATVERSE.md`](OLATVERSE.md)). C'est le seul juge qui peut dire si le gain des chaussures de synthèse est vrai.
+2. **Annoter `obj_06`, `obj_08` et `obj_20`.** Leurs maillages sont reconstruits et publiés, aucun réseau ne les a lus.
+3. **Ne lancer sur Vulcan que de petits essais à critère**, dans l'ordre de [`VULCAN.md`](VULCAN.md).
 
-**À décider par le groupe** : cuir de tige et cuir de semelle, une ou deux matières (le juge en compte deux). L'usage d'un modèle pré-entraîné (Q13, DINOv3 est partout). La demande d'accès à OLATverse, qui contient de vraies chaussures sous 331 lampes.
+**À décider par le groupe** : cuir de tige et cuir de semelle, une ou deux matières (le juge en compte deux). L'usage d'un modèle pré-entraîné (Q13, DINOv3 est partout). La liste des onze chaussures d'OLATverse à sceller. Le `.gitignore` de la racine, où `*.avif` manque pour ce jeu privé.
