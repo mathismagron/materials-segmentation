@@ -5900,6 +5900,9 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
   - **photos prises comme MARTINE ou Bonn, lampes du côté de la caméra : la chaîne figée `chaine_p9zq`.** Elle est devant sur la moyenne réelle et sur `sneakers`, la seule vraie chaussure, et rien ne prouve qu'une autre fasse mieux.
   - **lampes tout autour de l'objet : G4 ou G5**, qui y font 0,72 contre 0,40. C'est le cas d'OLATverse.
   - **si le temps de calcul compte** : G5, trois à cinq fois plus rapide, sans perte prouvée sur le réel.
+- **Mêler les deux chaînes, rejeté, 13:50 UTC.** Sur les pièces de G, somme des onze avis de la chaîne figée et de D1c, treize objets, notes attendues au zéro relatif : chaussures 0,828 pour la somme figée, 0,838 à 0,844 avec D1c en plus, 0,849 pour D1c et P9 seuls. Trois vrais objets : 0,539, 0,540 à 0,551 et 0,743. Au zéro relatif, la somme figée perd `moka_pot` : elle ne tient qu'avec son propre niveau (−0,6).
+- **Lire D1 par ses descriptions moyennées plutôt que par les points de la chaîne, rejeté.** L'aire monte (0,835 à 0,860 sur le réel, 0,836 à 0,856 en synthèse), mais pas les cartes : 0,902 contre 0,883 sur quatre vrais objets, 0,613 contre 0,705 sur trois chaussures difficiles.
+- **Quelle entrée trompe D1 sur le réel ? Aucune en particulier.** Lu sans jetons de lampes, sans avis visuel, sans couleur, sans mesures de reflet ou sans forme, il reste entre 0,84 et 0,86 d'aire sur MARTINE et Bonn. `minotaur` résiste à tous nos réseaux physiques (0,71 à 0,78), quand P9 y fait 0,95.
 
 ## Pièges relevés
 
