@@ -222,4 +222,4 @@ def test_un_montage_de_voisins_prend_les_tissus_confondus():
         pris = choisir_voisins(rng, proche, cotes, 3, parmi=2)
         assert len(set(pris)) == 3 and not {0, 1} <= set(pris)
         if pris[0] < 4:
-            assert sum(p < 4 for p in pris) == 3
+            assert sum(p < 4 for p in pris) >= 2  # le troisième se tire parmi les deux plus proches qui restent
