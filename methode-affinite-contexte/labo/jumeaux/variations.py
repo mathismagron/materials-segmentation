@@ -51,6 +51,37 @@ def variations(o, v, r):
     return S, mm
 
 
+def accord(o, V, R, cote=1.5):
+    """Par matière : la part de la variation de couleur qui appartient vraiment à la surface. Même cube de `cote` mm vu dans deux poses : corrélation de sa couleur, ôtée de la moyenne de sa matière. 1 : un vrai motif. 0 : une erreur du relevé qui change avec la vue."""
+    S = {}
+    T = []
+    for v, r in zip(V, R):
+        bon = (v["ok"].sum(1) >= 6) & ((v["N"] * v["v"]).sum(1) > 0.35) & (v["mat"] >= 0)
+        g = torch.floor(v["P"][bon] / cote).long() + 2000
+        code = ((g[:, 0] * 4096 + g[:, 1]) * 4096 + g[:, 2]) * 64 + v["mat"][bon]
+        u, inv, n = code.unique(return_inverse=True, return_counts=True)
+        l = r["rho"][bon].clamp_min(2e-3).log()
+        l = torch.stack([l.mean(1), l[:, 0] - l[:, 1], l[:, 2] - l[:, 1]], 1)
+        x = torch.zeros(len(u), 3, device=DEV).index_add_(0, inv, l) / n[:, None]
+        k = n >= 4
+        T.append((u[k], x[k]))
+    for i in range(o.K):
+        A, B = [], []
+        for a in range(len(T)):
+            for b in range(a):
+                m = torch.isin(T[a][0], T[b][0]) & (T[a][0] % 64 == i)
+                if int(m.sum()) < 40:
+                    continue
+                j = torch.searchsorted(T[b][0], T[a][0][m])
+                x, y = T[a][1][m], T[b][1][j]
+                A.append(x - x.median(0).values), B.append(y - y.median(0).values)
+        if A:
+            x, y = torch.cat(A).clamp(-1.5, 1.5), torch.cat(B).clamp(-1.5, 1.5)
+            c = (x * y).mean(0) / (x.pow(2).mean(0) * y.pow(2).mean(0)).sqrt().clamp_min(1e-9)
+            S[i] = [round(float(z), 2) for z in (c[0], (c[1] + c[2]) / 2)] + [len(x)] + [round(float(z), 3) for z in (x[:, 0].pow(2).mean().sqrt(), x[:, 1:].pow(2).mean().sqrt())]
+    return S
+
+
 def principal():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("jeu"), p.add_argument("objet"), p.add_argument("tier"), p.add_argument("copies", type=Path), p.add_argument("sortie", type=Path)
@@ -64,11 +95,16 @@ def principal():
             brancher(o.s, a.copies / n)
         b = json.loads((a.copies / (n if n != "photo" else "A") / a.objet / "bilan.json").read_text())
         o.poser(matieres(o, np.array(b["q"]), np.array(b["teinte"])), np.array(b["couleurs"]))
-        L = []
+        L, V, R = [], [], []
         for k in a.refs:
             v = o.vue(k)
-            s, mm = variations(o, v, relever(o, v, list(range(o.L))))
-            L.append(s)
+            r = relever(o, v, list(range(o.L)))
+            s, mm = variations(o, v, r)
+            L.append(s), V.append({c: v[c] for c in ("P", "N", "v", "mat")} | {"ok": v["ok"]}), R.append({"rho": r["rho"]})
+        ac = accord(o, V, R)
+        for i, x in ac.items():
+            print(f"{n:6s} {o.noms[i][:22]:22s} accord entre poses, clarté {x[0]:.2f} teinte {x[1]:.2f} ({x[2]} cubes), écart-type à 1,5 mm {x[3]:.3f} et {x[4]:.3f}", flush=True)
+        T.setdefault("accord", {})[n] = ac
         T[n], T["mm"] = [{q: [None if all(x[i][q][j] is None for x in L) else float(np.nanmean([np.nan if x[i][q][j] is None else x[i][q][j] for x in L])) for j in range(len(PAS))] for q in ("clarte", "teinte", "pente")} for i in range(o.K)], mm
     print(a.objet, "pixel", round(mm, 3), "mm, distances en pixels", PAS)
     for i, nom in enumerate(o.noms):
