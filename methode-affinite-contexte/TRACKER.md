@@ -6479,6 +6479,7 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
   | les mêmes, reflet plus large permis (F0 jusqu'à 0,30) | 0,74 | 0,76 | 0,71 | 0,64 | 0,56 |
 
 - **Ce que cela dit** : le petit réseau qui regarde les images ne distingue presque plus la copie, sur les appareils de MARTINE et de Bonn. Les mesures et le relief la trahissent encore. **Élargir le reflet n'a rien amélioré** : `plate` est passée de trop peu (0,88) à trop (0,27), `minotaur` a empiré. L'appareil d'OpenIllumination n'est pas bien copié du tout, sa chaîne photographique reste à modéliser.
+- **Troisième tour, après la correction du relevé (E273), cinq objets** : mesures 0,78, relief **0,63**, pixels **0,60**, avis de P9 **0,60**, petit réseau **0,54**, témoin inchangé. Quatre familles sur cinq passent l'étape de 0,65. Les mesures restent trahies et n'ont pas progressé.
 - Une première lecture de ce tableau, moyenne brute, donnait 0,73 puis 0,64 pour les mesures et semblait un progrès. Elle venait du 0,27 de `plate` qui compensait les autres.
 
 - **Corrigé le 2027-01-02 à 04:37 UTC, après une critique neuve. Deux phrases de cette fiche sont fausses.**
@@ -6699,7 +6700,18 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 - **Juges** : douze chaussures neuves du banc (E268), puis `sneakers`, `moka_pot`, `plate`, `minotaur`, `buddha`, et trois objets d'OpenIllumination (04, 05, 13). Le réseau remplace D1c dans la chaîne G, rien d'autre ne change. `moka_pot` et `minotaur` ont réglé le simulateur : leur note est donnée à part, et ne compte pas dans la moyenne des vrais objets.
 - **Critère** : le nouveau gagne 0,02 sur le banc **et** 0,02 sur la moyenne des six vrais objets qui comptent. Ensuite seulement, la même chose avec une seconde graine. Entre −0,02 et 0,02 : aucun effet, et je le dis.
 - **Réserve** : le banc est fait par le même simulateur, aux vraies matières mesurées. S'il gagne seul, c'est que la loi se rapproche du banc, pas du réel.
-- **E269 dans la foulée** : le meilleur des deux, appris sur la somme (`--somme 3.5`), mêmes juges, même critère.
+- **Amendé à 07:40 UTC, toujours avant toute scène, après une critique neuve qui a lu les scripts.** Chaque point a été vérifié dans le code.
+  1. Mes scripts partaient de `D1c` et ne lançaient pas les entraînements. Ils partent maintenant de `M1`, avec la recette exacte de D1c (6 000 pas), et tout s'enchaîne seul.
+  2. **Deux graines par bras dès le départ.** Un seul objet peut basculer de 0,2 à 0,99 d'un réseau à l'autre (`obj_18`, E242) : la note moyenne sur une graine ne dirait rien.
+  3. **Mesure principale, bien moins bruitée** (`labo.jumeaux.paires`) : mêmes pièces pour tous les bras (celles de G), et on juge chaque couple de pièces. Aire, et perte au meilleur décalage de l'objet, pour D1 seul puis pour la somme de la chaîne. Écart par objet, avec son erreur type.
+  4. Le réseau est jugé dans la version G, sans le doute de G5, qui change le poids de D1 sur ce qui brille.
+  5. Seules les scènes réussies par les deux lois servent. Les trois chaussures du banc déjà lues (95808, 95812, 95829) sont écartées.
+  6. Vrais objets qui comptent : `sneakers`, `buddha`, `obj_04`, `obj_05`, `obj_13`. `plate` n'a qu'une matière et se note à part, par son plus gros groupe.
+- **Critère retenu, qui remplace le précédent** : le nouveau simulateur aide sur le réel si, pour **chacune** des deux graines, la perte de la somme baisse en moyenne sur les cinq vrais objets qui comptent, et si, les deux graines réunies, cette baisse dépasse deux fois son erreur type. La note des cartes est donnée à côté, et ne doit pas perdre 0,02. Même règle pour le banc. Sinon : il n'aide pas de façon mesurable, et E275 ne se lance pas.
+- **Limite connue d'avance** : P9 porte l'essentiel de la chaîne, et elle reste figée ici. E242 a déjà vu D1 s'améliorer seul sans que la somme bouge. Si cela se répète, le simulateur est jugé sur D1 seul, et la question de P9 reste ouverte.
+- **Corrigé dans la réserve** : le banc suit la loi d'avant (`v4+vrais`), avec le grain corrigé, et non la nouvelle. Il n'avantage donc pas le nouveau bras.
+- **E269 dans la foulée** : deux graines de plus, sur les scènes de la nouvelle loi, avec `--somme 3.5`, contre les deux bras `ma` et `mb`. Même mesure, même critère. Il remplace celui écrit dans la fiche d'E269.
+- **Point de la critique que je ne suis pas** : il faudrait rendre à la perte les avis de P9 d'avant `--rapprocher`. Ce rapprochement imite P9 sur de vraies photos, où elle voit les matières plus proches. Le réseau lit la version rapprochée, et la perte juge la même : les deux sont cohérents.
 
 ### E275. Apprendre le regroupement entier : à quelles conditions retenter
 

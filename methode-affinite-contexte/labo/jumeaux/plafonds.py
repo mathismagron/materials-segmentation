@@ -9,31 +9,19 @@
 """
 
 import sys
-from pathlib import Path
 
 import numpy as np
-import torch
 
 from labo import reunir as R
-from labo.reel.frontieres import verite_pixels
 from labo.reel.zones import ari_table
-from labo.visuel import verite_cellules
 
-S, NIVEAUX = Path.home() / "s", np.arange(-10, 6.01, 0.25)
+NIVEAUX = np.arange(-10, 6.01, 0.25)
 
 
 def un(v, o):
-    f = S / "cartes" / f"{v}_{o}" / "mesures" / "D1c+q~" / f"{o}.pt"
-    M = torch.load(f, weights_only=False)
-    C = np.zeros((256, len(M["n"])))
-    for cas, (p, place) in M["vues"].items():
-        e = np.asarray(verite_cellules(verite_pixels(cas).astype(np.uint8), place["forme"], place["origine"], np.sort(place["cellules"]))).astype(int)
-        ok = (e > 0) & (e < 255) & (p >= 0)
-        np.add.at(C, (e[ok], p[ok]), 1)
-    C = C[C.sum(1) > 0]
-    suffixe = v[1:-4] if v.endswith("_j60") else v[1:]
-    trame = S / f"finale{suffixe}_j60" / o / v / "trame"
-    Mt = R.avec_trame(M, trame, 1) if trame.exists() else M
+    from labo.jumeaux.paires import lire
+
+    M, Mt, C = lire(v, o)
     juger = lambda g: ari_table(np.stack([C[:, g == i].sum(1) for i in np.unique(g)], 1))
     L = [juger(R.reunir(Mt, k, 0, contact=0.25)) for k in NIVEAUX]
     k0 = R.niveau_relatif(Mt, 0.35, 10, 0.25) if hasattr(R, "niveau_relatif") else 0.0
