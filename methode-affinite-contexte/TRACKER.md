@@ -6547,3 +6547,17 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 
 - **La copie fidèle fait la même note que la photo, à 0,036 près. La copie aux matières d'usine fait 0,17 à 0,20 de mieux, avec la même forme et le même nombre de matières.** Ni le nombre de matières, ni la forme, ni les lampes, ni l'appareil n'expliquent donc l'échec.
 
+### E267. La même chaussure, habillée des vraies matières mesurées de nos lots d'apprentissage
+
+- **Pourquoi** : la copie `D` d'E258 porte des matières fabriquées. Nos lots d'apprentissage (`v4+vrais`) portent, eux, de vrais tissus, cuirs, pierres, bois et papiers mesurés à Bonn. La copie `T` les pose sur `sneakers`, à la place de ses onze étoffes, avec ses couleurs unies. Plastiques, mousse et caoutchouc restent ceux de nos lois.
+- **Lecture, 2027-01-02 à 05:10 UTC**, chaîne G, mêmes huit poses, deux tirages de matières :
+
+  | | photo | `A` relevé | `D` fabriquées | `T` mesurées | `T2` mesurées |
+  |---|---|---|---|---|---|
+  | ARI | 0,710 | 0,746 | 0,876 | **0,812** | **0,645** |
+  | matières pures sur 14 | 9 | 9 | 12 | 10 | 5 |
+  | couples confondus par P9 | 0,24 | 0,29 | 0,16 | 0,11 | 0,22 |
+
+- **Ce que cela suggère, à confirmer par d'autres tirages** : avec de vraies matières mesurées, la chaîne échoue en simulation autant que sur la photo (0,73 en moyenne contre 0,71). Pour cette chaussure, l'écart entre simulé et réel serait déjà presque nul. Le manque serait ailleurs : la chaîne ne sait pas séparer quatorze vraies matières, même prises dans la moitié qui a servi à l'apprentissage.
+- **Critère pour conclure, écrit à 05:13 UTC avant les tirages `T3`, `T4`, `T5`, `D2`, `D3`** : si la moyenne des cinq `T` est à moins de 0,08 de la photo (0,63 à 0,79) et que celle des trois `D` reste au-dessus de 0,82, la conclusion tient.
+
