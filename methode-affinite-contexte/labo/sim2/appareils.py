@@ -79,5 +79,7 @@ def rearmer(desc, graine, genre=None):
     if alea.random() < 0.5:  # maillage reconstruit au lieu d'un scan
         p["maillage_mm"], p["maillage_echelle"], p["arrondi"] = alea.uniform(0.08, 0.35), alea.uniform(8, 40), alea.randint(2, 6)
         p["facette_mm"], p["facette_deg"] = alea.uniform(0.4, 1.2), alea.uniform(2, 9)
+    if "bruit_couleur" in (desc.get("prise") or {}):
+        p["bruit_couleur"] = desc["prise"]["bruit_couleur"]
     d["prise"] = p
     return d
