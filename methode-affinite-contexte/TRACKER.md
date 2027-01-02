@@ -6448,3 +6448,22 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 - **Témoin** : les mêmes photos coupées en deux moitiés de poses, trois tirages. Il doit rester entre 0,45 et 0,55, sinon le juge triche.
 - **But** : 0,5 d'aire par famille sur les objets de contrôle. **Étape franchie**, écrit avant la première lecture : sous 0,65 pour une famille. Chaque correction du simulateur se juge sur les objets de réglage, puis se confirme une fois sur ceux de contrôle.
 - **Réserve** : un juge à 0,5 ne prouve pas que la segmentation se transfère, et un juge à 0,9 ne l'interdit pas. Il dit où regarder. La preuve reste la note sur le réel.
+
+### E262. Nos matières face aux vraies, sans objet ni forme
+
+- **Outil** (`labo.jumeaux.plaques`) : une plaque de chaque matière de nos lois, vue et éclairée comme les 84 matières d'UBO2014, à 0,27 mm par pixel, avec leurs couleurs. Les mêmes nombres se lisent des deux côtés. 264 plaques (24 par sorte).
+- **Lecture, 2027-01-02 à 03:47 UTC.** Médianes. « Reflet à 10 degrés » : ce qui dépasse la couleur de base dans cette tranche d'angle au miroir.
+
+  | | tissus, vrais / nos | cuirs, vrais / nos | bois, vrais / nos | papiers, vrais / nos |
+  |---|---|---|---|---|
+  | reflet à moins de 5 degrés | 0,10 / 0,03 | 0,55 / 0,17 | 0,38 / 0,14 | 0,08 / 0,00 |
+  | 10 à 15 degrés | 0,05 / 0,04 | 0,19 / 0,06 | 0,15 / 0,04 | 0,05 / 0,00 |
+  | 15 à 20 degrés | 0,07 / 0,02 | 0,19 / 0,02 | 0,16 / 0,02 | 0,05 / 0,00 |
+  | 20 à 30 degrés | 0,06 / 0,01 | 0,05 / 0,01 | 0,07 / 0,00 | 0,04 / 0,01 |
+  | lumière rasante sur lumière de face | 1,02 / 0,92 | 0,88 / 0,94 | 0,98 / 0,95 | 1,02 / 0,97 |
+  | relief visible | 0,19 / 0,22, puis 0,23 avec la loi d'E260 | 0,19 / 0,07, puis 0,17 | 0,04 / 0,07, puis 0,04 | 0,09 / 0,04, puis 0,07 |
+
+- **Nos reflets sont deux à huit fois trop faibles, et surtout trop étroits**, pour toutes les classes mesurées. Les vraies matières ont une large épaule entre 10 et 40 degrés que les nôtres n'ont pas.
+- La loi d'E260 remet le relief des cuirs, des bois et des papiers à sa place. Pour les tissus l'écart de force avec les vrais tissus n'apparaît pas ici en médiane, seulement dans les plus marqués (0,44 puis 0,38, pour 0,32).
+- **Suite** : ajuster nos lois matière par matière sur ces 84 mesures et sur les 100 de MERL (plastiques, caoutchoucs, métaux, peintures), et tirer ensuite les matières des scènes dans ces ajustements au lieu de plages inventées.
+
