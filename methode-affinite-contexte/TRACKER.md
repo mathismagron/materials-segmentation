@@ -6378,14 +6378,14 @@ Mission GPU du 2026-12-24, lus en résumé ou en extraits, sauf mention :
 
 Branche `exp/E258-simulateur-reel`, partie de `exp/E230-chaussures`. But : fermer l'écart entre nos photos fabriquées et les vraies, et prouver que cela sert à séparer les vraies matières.
 
-**Qui règle, qui juge.** Écrit le 2027-01-02 à 03:20 UTC, avant tout rendu. Un objet qui règle le simulateur ne prouve plus rien pour lui.
+**Qui règle, qui juge.** Écrit le 2027-01-02 à 02:43 UTC, avant tout rendu. Un objet qui règle le simulateur ne prouve plus rien pour lui.
 
 | Rôle | Objets |
 |---|---|
-| Réglage du rendu et des matières | les deux sphères de calibration, `rock`, `moka_pot`, `straw_hat`, `minotaur`, `Shoe`, et les douze objets d'OpenIllumination qui ne sont ni juges ni fermés (01, 02, 03, 07, 09, 10, 11, 12, 14, 15, 17, 19) |
+| Réglage du rendu et des matières | les deux sphères de calibration, `rock`, `moka_pot`, `minotaur`, `Shoe`, et les douze objets d'OpenIllumination qui ne sont ni juges ni fermés (01, 02, 03, 07, 09, 10, 11, 12, 14, 15, 17, 19) |
 | Contrôle, jamais utilisés pour régler | `sneakers`, `buddha`, `plate`, `Moulage`, `lego`, `obj_04`, `obj_05`, `obj_13` |
 | Lecture chiffrée seulement, vérité privée | `obj_16`, `obj_18` |
-| Jamais ouverts | `obj_06`, `obj_08`, `obj_20`, `verdict2-affinite`, S30 |
+| Jamais ouverts | `obj_06`, `obj_08`, `obj_20`, `verdict-affinite`, `verdict2-affinite`, S30, et `straw_hat` : sa preuve est lue (E141) mais le garde-fou du code le ferme toujours, et je ne l'ouvre pas sans l'accord du groupe |
 
 La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'est un relevé, pas un réglage). Ce qui est interdit, c'est de changer une loi du simulateur parce qu'un objet de contrôle s'en trouve mieux. Aucune copie d'un objet annoté ou juge n'entre dans un apprentissage.
 

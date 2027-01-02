@@ -259,6 +259,10 @@ def garder_lampes_proches(scene):
 
     S'il en reste moins de `LAMPES_MIN` (12 par défaut), on garde les `LAMPES_MIN` plus proches de la caméra, quel que soit leur angle. Une lampe déjà écartée ne revient jamais. Nos réseaux n'ont presque jamais vu
     une lampe à plus de 60 degrés de la caméra (E225). Une version qui s'en sert range tout ailleurs (`labo/reel/chaine.sh`) : les mesures déjà faites sans la règle ne valent pas pour elle."""
+    if os.environ.get("JUMEAU"):  # E258 : la copie simulée d'une photo prend la place de la photo, tout le reste est inchangé
+        from labo.jumeaux.lire import brancher
+
+        brancher(scene, os.environ["JUMEAU"])
     seuil, mini = float(os.environ.get("LAMPES_ANGLE") or 0), int(os.environ.get("LAMPES_MIN") or 12)
     if not seuil:
         return scene

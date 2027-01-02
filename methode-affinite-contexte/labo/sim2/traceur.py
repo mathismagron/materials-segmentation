@@ -247,8 +247,8 @@ def valide(Ng, V, N):
     return dr.select(dr.dot(Ng, R) >= seuil, N, dr.normalize(M_))
 
 
-def surface(sc, tab, prim, b, V, actif, min_pdf):
-    """Géométrie, matière et poids des couches au point touché. `V` va vers l'observateur."""
+def surface(sc, tab, prim, b, V, actif, min_pdf, releve=None):
+    """Géométrie, matière et poids des couches au point touché. `V` va vers l'observateur. `releve` : (place, masque) des premiers points, dont la couleur et la normale viennent d'un relevé (`tracer`, `releve`)."""
     g3 = lambda t, i: dr.gather(V3, t, i, actif)
     i = [dr.gather(U, sc["f"], 3 * prim + k, actif) for k in range(3)]
     P, Nn = [g3(sc["V"], x) for x in i], [g3(sc["N"], x) for x in i]
@@ -286,6 +286,13 @@ def surface(sc, tab, prim, b, V, actif, min_pdf):
     limiter = lambda r: dr.clip(r * f_r, 0.03, 1)
     f0 = f0 * dr.exp(s[3])
     rho = rho * C3(dr.exp(s[4]), dr.exp(s[5]), dr.exp(s[6]))
+    if releve is not None:  # E258 : la couleur, la normale et la force du reflet de ce pixel, lues sur une vraie photo
+        place, ici = releve[0], actif & releve[1]
+        n_ = dr.gather(V3, sc["rel_n"], place, ici)
+        q.Nd = dr.select(ici & (dr.squared_norm(n_) > 0.25), dr.normalize(n_), q.Nd)
+        motif = C3(dr.exp(s[4]), dr.exp(s[5]), dr.exp(s[6])) if sc.get("rel_motif") else C3(1)  # une matière d'usine garde le motif de sa tuile
+        rho = dr.select(ici, dr.gather(C3, sc["rel_rho"], place, ici) * motif, rho)
+        f0 = f0 * dr.select(ici, dr.exp(dr.gather(F, sc["rel_f0"], place, ici)), 1)
     q.N = valide(q.Ng, V, q.Nd)
     # Filtre des reflets indirects de Cycles
     p = min_pdf / sc["flou_brillant"]
@@ -530,7 +537,7 @@ def passer(scene, sc, r, actif, parois=8):
 
 
 @dr.syntax
-def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet, n_led, prof, avec_sss, avec_verre, separe, decal_ind, moitie, alb, strate, tirs):
+def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet, n_led, prof, avec_sss, avec_verre, separe, decal_ind, moitie, alb, strate, tirs, releve=False):
     """Suit un lot de chemins partis des caméras et ajoute dans `acc` [slot, LED, 3] ce que chaque LED y envoie. `touche_objet` compte les échantillons qui voient l'objet.
 
     `separe` : le premier point touché (lumière directe) va au début de `acc`, le reste aux places `decal_ind` et `2 decal_ind`, selon la `moitie` de l'échantillon, et `alb` reçoit
@@ -548,7 +555,7 @@ def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet,
         prim, b = dr.select(dehors, prim_s, pi.prim_index), dr.select(dehors, b_s, V2(pi.prim_uv))
         dr.scatter_add(touche_objet, F(1), slot, actif & premier & (prim < n_objet))
         premier = M(False)
-        q = surface(sc, tab, prim, b, dr.select(dehors, ray.d, -ray.d), actif, min_pdf)
+        q = surface(sc, tab, prim, b, dr.select(dehors, ray.d, -ray.d), actif, min_pdf, (slot, (etapes == 1) & (prim < n_objet)) if releve else None)
         q.lambert |= dehors
         q.rho = dr.select(dehors, 1, q.rho)
         dec = decalage_ombre(sc, q, actif)
@@ -628,18 +635,24 @@ def r2(k):
 PAS_SUITE = tuple(int((p**0.5 % 1) * 2**32) | 1 for p in (2, 3, 5, 7, 11, 13, 17, 19, 23))
 
 
-def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, prof=7, graine=0, flou=0.0, voies=24_000_000, bilineaire=False, bloc=1, ecretage=None, separer=False, strate=False):
+def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, prof=7, graine=0, flou=0.0, voies=24_000_000, bilineaire=False, bloc=1, ecretage=None, separer=False, strate=False, releve=None):
     """Radiance [N, L, 3] de pixels sous chaque LED, et part des échantillons qui voient l'objet [N].
 
     `R`, `C` : caméras [V, 3, 3], [V, 3]. `led_p`, `led_a` : LED dans le repère du monde [V, L, 3]. `pixels` : [N, 2] colonne et ligne (centre du premier pixel en 0), `vue` : [N].
     `bilineaire` : position quelconque, lue comme une interpolation entre quatre pixels, moyennés d'abord par blocs de `bloc` pixels. C'est la lecture des autres vues.
     `flou` : écart-type en pixels du flou de l'image.
+    `releve` : dict de `rho` [N, 3], `n` [N, 3] (repère du monde, nulle : celle du maillage) et `f0` [N] (logarithme d'un facteur), qui remplacent la matière au premier point touché de chaque pixel.
     `strate` : flou de l'image, lobe, direction du premier rebond et place lue dans le bloc suivent une suite bien répartie, décalée au hasard pour chaque pixel.
     `separer` : rend (direct, indirect A, indirect B, albédo du premier point [N, 3], vus), les deux indirects venant d'une moitié des échantillons chacun."""
     N, L, dev = len(pixels), led_p.shape[1], "cuda"
+    fx, fy = focale if isinstance(focale, (tuple, list)) else (focale, focale)
     t = lambda x: torch.as_tensor(x, dtype=torch.float32, device=dev)
     buf = {"V": sc.V, "N": sc.N, "f": sc.f, "coins": sc.coins, "e": sc.e, "table": sc.table, "tuiles": sc.tuiles, "led_p": tampon(t(led_p)), "led_a": tampon(t(led_a)),
            "led_i": tampon(torch.stack([t(mu), t(I0)], 1).repeat(led_p.shape[0], 1))}
+    if releve is not None:
+        buf["rel_rho"], buf["rel_n"], buf["rel_f0"] = (tampon(t(releve[k])) for k in ("rho", "n", "f0"))
+        if releve.get("motif"):
+            buf["rel_motif"] = dr.opaque(F, 1.0)
     buf["ecretage"], buf["flou_brillant"] = dr.opaque(F, ecretage or ECRETAGE), dr.opaque(F, FLOU_BRILLANT)
     buf["roulette"] = dr.opaque(F, ROULETTE)
     buf["fuite"] = dr.zeros(F, N * 3)
@@ -687,12 +700,12 @@ def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, 
                 z = mi.Point2f(tirs[7], tirs[8])
             p = p + dr.opaque(F, flou) * V2(mi.warp.square_to_std_normal(z))
         v = dr.gather(U, vu, slot)
-        d = V3((p.x - dr.opaque(F, centre[0])) / dr.opaque(F, focale), (p.y - dr.opaque(F, centre[1])) / dr.opaque(F, focale), 1)
+        d = V3((p.x - dr.opaque(F, centre[0])) / dr.opaque(F, fx), (p.y - dr.opaque(F, centre[1])) / dr.opaque(F, fy), 1)
         m = [dr.gather(V3, cam, 3 * v + r) for r in range(3)]
         d = dr.normalize(V3(dr.dot(m[0], d), dr.dot(m[1], d), dr.dot(m[2], d)))
         ray = mi.Ray3f(mi.Point3f(dr.gather(V3, cen, v)), d)
         suivre(sc.maillage.scene, buf, Scene.tables, ray, slot, v * dr.opaque(U, L), rng, acc, vus, dr.opaque(U, sc.n_objet), dr.opaque(U, L), dr.opaque(U, prof), sc.sss, sc.verre,
-               separer, dr.opaque(U, N * L), ech & 1, alb, strate, tirs[:3])
+               separer, dr.opaque(U, N * L), ech & 1, alb, strate, tirs[:3], releve is not None)
         dr.eval(acc, vus, alb, buf["fuite"])
         fait += k
     dr.sync_thread()
