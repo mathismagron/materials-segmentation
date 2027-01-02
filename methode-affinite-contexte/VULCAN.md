@@ -1,59 +1,47 @@
 # Entraînement sur Vulcan : que lancer, et quand s'arrêter
 
-**À lire d'abord : « À lancer dès le 4 janvier » juste en dessous**, écrit le 1er janvier 2027. Il remplace les plans d'avant, y compris « Après la cinquième phase ». Le reste garde les commandes, les mesures et l'histoire.
+**À lire d'abord : « À lancer dès le 4 janvier » juste en dessous**, écrit le 2 janvier 2027. Il remplace les plans d'avant, y compris « Après la cinquième phase ». Le reste garde les commandes, les mesures et l'histoire.
 
 
 ## À lancer dès le 4 janvier
 
-Écrit le 2027-01-01. Chaque ligne dit ce qui a été mesuré, et ce qui ne l'a pas été.
+Écrit le 2027-01-02, pendant la septième mission. **Provisoire** : les lignes « à prouver » attendent encore leur essai en petit. Ne rien lancer en grand pour elles.
 
 ### La réponse courte
 
-1. **Ne pas produire plus de scènes pour D1 ou pour la tête DINOv3.** Huit fois plus de scènes baissent l'erreur simulée de 15 à 29 %, et ne changent rien à nos objets (E242).
-2. **Nos pièces sont presque justes, tout se perd dans leur regroupement.** Si chaque pièce réunie prudemment prenait sa vraie matière, `sneakers` ferait 0,97.
-3. **Un grand modèle de vision et langage sait les regrouper.** Ajouté à nos avis avec un plafond, Opus fait passer `sneakers` de 0,707 à **0,838** des photos à la carte (E255). Mais c'est un modèle fermé, et les modèles ouverts tels quels restent loin : 0,66 à 0,78 sur douze chaussures, où notre chaîne seule fait 0,85. Opus fait 0,92 sur cinq autres, où elle fait 0,85 aussi.
-4. **La proposition : apprendre ce regroupement à un modèle ouvert, sur nos scènes simulées** (E256). Prouvé en petit : avec 1 320 exemples et 88 minutes de carte, un modèle de 8 milliards de paramètres passe de 0,62 à 0,78 d'aire sur nos vrais objets, et de 0,20 à 0,88 d'ARI à lui seul. **Il n'améliore pas encore la chaîne**, et le prolonger avec plus d'exemples du même genre n'aide pas le réel.
+1. **Ne pas produire plus de scènes du même genre pour D1 ou pour la tête DINOv3.** Huit fois plus de scènes baissent l'erreur simulée de 15 à 29 %, et ne changent rien à nos objets (E242).
+2. **Le rendu n'est presque plus en cause.** Une copie simulée fidèle de `sneakers` trompe les réseaux presque comme la photo (0,746 contre 0,710 de bout en bout, E266). Passer du simulé au réel coûte environ 0,09, ce que la chaîne rate déjà en simulation environ 0,20 (E267).
+3. **Nos pièces et nos avis sont bons, la coupe ne l'est pas.** Avec le meilleur niveau pour chaque objet, `sneakers` ferait 0,918 au lieu de 0,742 (E270). Aucune règle essayée ne trouve ce niveau sur des objets neufs (E270, E271).
+4. **La piste d'un grand modèle de vision et langage est abandonnée pour le moment** (décision du groupe du 2027-01-02). Son histoire reste dans `TRACKER.md`, E255 à E257.
 
-### La proposition : un modèle ouvert qui apprend notre définition
+### Les essais, dans l'ordre
 
-Le modèle voit l'objet entier avec ses pièces numérotées, puis une ligne par pièce : un gros plan, trois lampes, le relief. Il répond une lettre par pièce. Nos scènes simulées donnent la réponse exacte. Les pièces y sont recoloriées au hasard avec une courte palette commune : même matière en deux couleurs, deux matières de même couleur. La couleur ne dit donc plus rien.
+| | Question | Calcul sur L40S | On continue si | État |
+|---|---|---|---|---|
+| A | **Ancien contre nouveau simulateur** : 500 scènes de chaque loi, mêmes graines, puis D1 appris pareil sur chacune | 4 lots de 1 h, puis 2 fois 1 h 45 | le nouveau gagne 0,02 sur les douze chaussures simulées **et** sur les vrais objets, puis avec une seconde graine | à prouver |
+| B | **Apprendre la somme que la chaîne utilise** (E269) : la perte de D1 porte sur D1 plus P9 | 1 h 45 par graine | 0,02 sur les mêmes juges que A, avec deux graines | à prouver |
+| C | **La lampe cachée** (E261) : apprendre ce que fait une matière sur de vraies photos sans étiquette | 15 h au plus, témoin compris | `z` sépare mieux les matières que son témoin « forme seule », de 0,03 d'aire, sur des objets annotés jamais appris | le code apprend et se juge sur des sphères fabriquées. Attend les objets non annotés de MARTINE |
 
-**Ce qui est mesuré** (E256), Qwen3-VL-8B, aucun objet réel à l'apprentissage. Aire entre couples de pièces :
+**S'arrêter à la première étape manquée de chaque ligne.** Les trois lignes sont indépendantes.
 
-| | sans apprentissage | 1 320 exemples, 88 min | 3 560 exemples, 3 h 39 |
-|---|---|---|---|
-| vrais objets (5) | 0,617 | **0,784** | 0,770 |
-| OpenIllumination (5) | 0,567 | **0,811** | 0,809 |
-| chaussures à matières mesurées ou de Blender (12) | 0,622 | 0,778 | **0,815** |
-| objets sans sens (7) | 0,576 | 0,828 | **0,838** |
-| `sneakers`, ARI du modèle seul | 0,000 | 0,851 | **0,887** |
+### Commandes, prêtes à copier
 
-**Ce qui manque encore** : il coupe trop de matières, et notre chaîne seule trie mieux (0,85 sur les vrais objets, 0,91 sur les chaussures). Il faut donc un modèle plus fort, et pas seulement plus d'exemples.
+Aucune n'a tourné sous Slurm. Commencer chaque tableau par un essai de vingt minutes (`--array=0 --time=00:20:00`). Installation et comptes : section « Commandes » plus bas et `docs/cluster.md`.
 
-| Étape | Contenu | Calcul sur L40S | On continue si |
-|---|---|---|---|
-| 1 | Trois graines du pilote, 330 pas (`GRAINE=1,2,3`), et leur vote | 3 fois 1 h 30 | l'aire gagne 0,05 sur le même modèle sans apprentissage, sur les vrais objets **et** sur les chaussures, pour les trois |
-| 2 | Le même nombre d'exemples, avec un modèle plus grand : Qwen3-VL-32B ou Qwen3.8-27B, réparti sur deux à quatre cartes. **Le code d'aujourd'hui tient sur une seule carte : répartition à écrire** | 4 cartes, environ 6 h | 0,05 d'aire de plus que le 8B sur les vrais objets |
-| 3 | Des exemples plus proches de la question posée : deux ou trois vues par objet au lieu d'une, et plus de pièces d'une même matière coupées par la lumière | même calcul que l'étape retenue | il coupe moins : sur les vrais objets, au plus une fois et demie le vrai nombre de matières |
-| 4 | De bout en bout : chaîne G6 avec ce modèle (`VLM=appris`), sur les vrais objets, OpenIllumination, les chaussures ouvertes et les huit objets sans sens | environ 30 fois 4 min | les vrais objets gagnent 0,02 sur G5, `sneakers` compris, sans perdre 0,02 ailleurs |
-| 5 | La preuve : OLATverse et les trois objets fermés, une seule fois | 1 jour-GPU | c'est la note finale |
-
-**À ne pas faire : prolonger le 8B avec plus d'exemples du même genre.** Essayé : les chaussures de synthèse gagnent, le réel non.
-
-Étapes 1 et 2 : environ une journée de GPU. **S'arrêter à la première étape manquée.**
-
-**Ce qui pourrait faire échouer le plan** : le modèle peut apprendre nos scènes et non nos matières. Le témoin de chaque étape est donc toujours un objet réel ou une chaussure à matières mesurées, jamais l'erreur simulée.
-
-### Quel modèle ouvert, et comment s'en servir
-
-Deux recherches du 2027-01-01, sources ouvertes ce jour-là. **[mesuré]** chez nous, **[source]** ailleurs.
-
-- **Aucun modèle n'est prouvé meilleur que Qwen3.8-27B pour comparer des matières** [source : [AppCon-Bench](https://arxiv.org/abs/2611.27453)]. Même matière sous une autre lumière : 0,770, contre 0,757 pour Gemma-4-31B et 0,802 pour des humains. Il dit trop souvent « pareil ». Qwen4 et Inkling n'y sont pas.
-- **Qwen4-35B-A3B est le plus pratique** [mesuré] : environ 15 secondes par réponse, deux fois moins que Qwen3.8 à effort moyen, et 0,910 et 0,855 sur les vrais objets et les autres appareils avec trois réponses. Il occupe 40 Go de la carte et 20 Go de mémoire vive.
-- **Inkling-2-Mini** fait pareil que Qwen4 avec une seule réponse [mesuré]. Muse-Glimmer-1.5 et ZwZ2-27B-Qwen3.8 n'ont pas été essayés.
-- **Il faut montrer l'objet entier, en grand, et la réflexion aide** [mesuré] : Qwen3.8 fait 0,66 sur les chaussures sans réflexion et 0,72 avec. Par couples isolés, Qwen4 fait 0,39 sur quatre chaussures. Agrandir les planches 1,4 fois et poser trois fois la question fait passer Qwen4 de 0,61 à 0,86 sur les autres appareils.
-
-Commandes de service essayées sur une L40S : `labo/vlm.py` dit comment poser la question, et `cluster/vlm_servir.sh` comment lancer vLLM 0.36.0.
+```bash
+cd $SCRATCH/materials-segmentation/methode-affinite-contexte
+export S=$SCRATCH/affinite-contexte/s; mkdir -p $S
+# A : les quatre lots (na, nb : loi d'avant. ma, mb : matières mesurées et voisines), puis un D1 sur chaque paire
+sbatch --array=0-3 cluster/v9_lots.sbatch
+NOM=ancien GRAINE=1 LOTS="na nb" sbatch cluster/v8_d1.sbatch
+NOM=nouveau GRAINE=1 LOTS="ma mb" sbatch cluster/v8_d1.sbatch
+# B : la même chose, la perte sur la somme
+NOM=somme GRAINE=1 LOTS="ma mb" OPTIONS="--somme 3.5" sbatch cluster/v8_d1.sbatch
+# C : une fois les objets de MARTINE là. Jamais un objet annoté, ni un juge, dans OBJETS
+for o in <objets>; do python -m labo.cachee preparer martine $o d8 $S/cachee/photos; done    # sur un noeud de calcul
+OBJETS=<a,b,c> CONTROLE=<d,e> sbatch cluster/cachee.sbatch
+python -m labo.cachee juger $S/cachee/reseau.pt --objets moka_pot,plate,minotaur --donnees $S/cachee/photos --racine $S    # puis forme.pt
+```
 
 ### Ce que P9 sait déjà, donc ce qu'il ne faut pas lui apprendre
 
@@ -63,36 +51,6 @@ Un lot où la tête visuelle fait plus de 0,90 d'aire ne lui apprend rien. Mesur
 
 - **La chaîne professeur, la tête élève** (E254). Huit objets d'OpenIllumination étiquetés par la chaîne : l'aire **baisse** de 0,905 à 0,888 sur MARTINE et Bonn. Le principe reste mesuré juste (E253 : 94 étiquettes sur 100 sur des objets rigides), mais huit objets d'un seul jeu ne suffisent pas. Rien ne dit que dix-neuf suffiraient.
 - **Le réseau qui lit en couleur et en gris** (E249). Le critère est manqué avec la première graine : chaussures 0,864 contre 0,862. Le gain d'OpenIllumination (0,541 à 0,716) tient à un seul objet. La seconde graine n'a pas été finie.
-
-### Commandes, prêtes à copier
-
-Apprendre et répondre ont tourné sur une L40S louée avec ces mêmes commandes Python. **Jamais sous Slurm ni sur Vulcan.** Commencer par l'essai de dix minutes. Installation et comptes : section « Commandes » plus bas et `docs/cluster.md`.
-
-```bash
-cd $SCRATCH/materials-segmentation/methode-affinite-contexte
-export S=$SCRATCH/affinite-contexte/s; mkdir -p $S/hf $S/fine $S/vlm_poids
-# sur le noeud de connexion : un environnement à part, le modèle, les scènes
-python -m venv $SCRATCH/vlm_env && source $SCRATCH/vlm_env/bin/activate
-pip install torch torchvision transformers peft accelerate scipy pillow zstandard embreex trimesh opencv-python-headless huggingface_hub
-(deactivate; python -m venv $SCRATCH/vllm_env && $SCRATCH/vllm_env/bin/pip install vllm)   # le serveur, à part
-hf download Qwen/Qwen3-VL-8B-Instruct --local-dir $S/modeles/qwen3vl8
-sbatch --array=0,1,3 cluster/v8_lots.sbatch       # 1 200 scènes simulées, w0, w1, et w3 pour les chaussures, une heure par lot. Le pilote en avait 595, des mêmes lois. Ressources du simulateur : REFAIRE_P9.md, étape 1
-PYTHONPATH=.:../donnees python -m labo.lampes lister $S/fine/vlm.liste.json $S/scenes/w0 $S/scenes/w1 $S/scenes/w3   # une fois les lots finis, dans l'environnement de la méthode
-PYTHONPATH=.:../donnees python -m labo.vlm_apprendre voir $S/fine/vlm.liste.json $S/voir        # à regarder avant tout calcul
-
-# essai de dix minutes, puis les trois graines
-export VLM_ENV=$SCRATCH/vlm_env MODELE=$S/modeles/qwen3vl8 LISTE=$S/fine/vlm.liste.json
-NOM=essai PAS=20 sbatch --time=00:20:00 cluster/vlm_apprendre.sbatch
-for g in 1 2 3; do NOM=A8_$g GRAINE=$g sbatch cluster/vlm_apprendre.sbatch; done
-# répondre, sur un noeud de calcul (salloc --gres=gpu:l40s:1). Les objets ont été lus avant par chaine_G puis chaine_G5, avec GARDER=1 : les mesures entre pièces restent
-M="$S/cartes/G5_j60_{objet}/mesures/D1c+q~/{objet}.pt"; T="$S/finale_j60/{objet}/G_j60/trame"; O="sneakers moka_pot plate minotaur buddha"
-for o in $O; do for t in 0 1 2; do python -m labo.vlm planches "${M//\{objet\}/$o}" $S/finale_j60/$o $S/vlm/${o}__t$t --trame "${T//\{objet\}/$o}" --tirage $t; done; done
-(source $SCRATCH/vllm_env/bin/activate; ADAPTEUR=$S/vlm_poids/A8_1 bash cluster/vlm_servir.sh qwen3vl8 $MODELE > $S/serveur.log 2>&1 &)
-python -m labo.vlm_apprendre repondre $S/vlm/*__t?/ --sortie $S/vlm_rep/temoin --modele base      # le témoin, sans apprentissage. Attend le serveur
-python -m labo.vlm_apprendre repondre $S/vlm/*__t?/ --sortie $S/vlm_rep/A8_1 --modele appris
-for r in temoin A8_1; do python -m labo.vlm_juger $S/vlm_rep/$r --planches $S/vlm/*__t?/ --mesures "$M" --trame "$T" --objets ${O// /,}; done
-# de bout en bout, serveur allumé : VLM=appris dans une copie de chaine_G6.env, puis labo/reel/chaine.sh
-```
 
 ### La recette de D1, si l'on veut refaire l'avis physique
 

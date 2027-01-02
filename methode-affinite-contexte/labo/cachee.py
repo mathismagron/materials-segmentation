@@ -19,7 +19,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-DEV = "cuda"
+DEV = "cuda" if torch.cuda.is_available() else "cpu"
 D_Z, C_GEO = 32, 9
 
 
@@ -169,13 +169,13 @@ def apprendre(a):
         K = int(torch.randint(4, 13, (1,), generator=g))
         x = assembler(P.lot(a.lot, a.cote, g), K, 4, g)
         teinte = torch.exp(0.5 * torch.randn(a.lot, 1, 3, 1, 1, device=DEV))  # la couleur ne dit rien de la matière
-        with torch.autocast("cuda", dtype=torch.bfloat16):
+        with torch.autocast(DEV, dtype=torch.bfloat16):
             p, y, ok, _ = passer(net, *x, K, teinte)
         e = erreur(p.float(), y, ok)
         opt.zero_grad(), e.backward()
         nn.utils.clip_grad_norm_(net.parameters(), 1.0)
         opt.step()
-        suivi.append(float(e))
+        suivi.append(float(e.detach()))
         if pas % 500 == 499:
             s = f"{pas + 1} apprentissage {np.mean(suivi[-500:]):.4f}"
             if C:
