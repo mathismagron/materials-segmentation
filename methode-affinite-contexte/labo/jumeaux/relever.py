@@ -21,7 +21,7 @@ from affinite_contexte.lecture import choisir_vues
 from labo.jumeaux.lire import ecrire
 from labo.jumeaux.objet import DEV, Objet, t
 
-FLOU, BRUIT = 0.45, (2e-9, 1e-5)
+FLOU, BRUIT = 0.45, ((5e-9, 3e-10, 1.3e-9), (4e-5, 1.2e-5, 1.85e-5))  # variance a + b I du capteur de MARTINE, par couleur, lue par `labo.jumeaux.bruit` sur `moka_pot` et `rock` : le rouge est le plus bruité
 # Chaque copie dit d'où viennent la couleur, le relief et le reflet. photo : lu pixel par pixel. uni : une couleur par matière (`unir`). maille : le maillage seul. usine : une matière de nos lois
 VERSIONS = {"A": ("photo", "photo", "regle"), "B": ("photo", "maille", "regle"), "C": ("uni", "photo", "regle"), "D": ("uni", "usine", "usine"), "E": ("photo", "photo", "usine"), "F": ("uni", "usine", "regle"),
             "G": ("uni", "mesuree", "mesuree")}  # G : la copie D, avec la loi du relief mesurée sur de vraies matières (E260)
@@ -293,7 +293,7 @@ def capteur(o, rad, k, graine, bruit=BRUIT):
     I = rad * o.ech
     if o.jeu == "martine":
         g = torch.Generator(DEV).manual_seed(graine)
-        I = I + (bruit[0] + bruit[1] * I.clamp_min(0)).sqrt() * torch.randn(I.shape, generator=g, device=DEV)
+        I = I + (t(bruit[0]) + t(bruit[1]) * I.clamp_min(0)).sqrt() * torch.randn(I.shape, generator=g, device=DEV)
         I = I.clamp(max=1.0)
     elif getattr(o.s, "coupe", False) or getattr(o.s, "plafond", None) is not None:  # photos 8 bits d'OpenIllumination
         p = t(o.s.plafond)[None]

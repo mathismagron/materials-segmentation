@@ -6467,3 +6467,22 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 - La loi d'E260 remet le relief des cuirs, des bois et des papiers à sa place. Pour les tissus l'écart de force avec les vrais tissus n'apparaît pas ici en médiane, seulement dans les plus marqués (0,44 puis 0,38, pour 0,32).
 - **Suite** : ajuster nos lois matière par matière sur ces 84 mesures et sur les 100 de MERL (plastiques, caoutchoucs, métaux, peintures), et tirer ensuite les matières des scènes dans ces ajustements au lieu de plages inventées.
 
+### E263. Nos lois de matière ajustées sur de vraies matières
+
+- **Principe** (`labo.jumeaux.ajuster`) : les sept nombres de notre modèle de reflet, ajustés sur la réflectance moyenne de chacune des 84 matières d'UBO2014. Le relief mesuré en E260 est mis à part, pour ne pas le compter deux fois. Une matière simulée tire ensuite son reflet parmi les vraies de sa classe, à peine bousculé (`labo.sim2.mesuree_loi`, option `--mesuree` de `produire`).
+- **Un premier ajustement était faux, et rejeté avant usage** : il donnait à un tissu bleu un reflet blanc de 0,66. Tout le canal le plus sombre passait pour du reflet, donc un tissu noir serait devenu gris.
+- **Le contrôle qui l'a montré** (`labo.jumeaux.blanc`, 2027-01-02 à 03:54 UTC) : le surplus près du miroir est-il blanc, ou suit-il la couleur du canal ? Sur les tissus, feutres, tapis et pierres, presque rien n'est blanc (0,00 à 0,02). Sur les cuirs (0,50) et les bois (0,22), le reflet blanc est réel et large.
+- **Second ajustement**, où un reflet plus fort que celui d'un verre doit se payer : F0 de 0,05 à 0,10, erreur médiane de 7 à 16 %. Banc des plaques, 04:03 UTC, médianes, vraies, puis nos lois d'avant, puis les nouvelles :
+
+  | | moins de 5 degrés | 10 à 15 degrés | 15 à 20 degrés | relief visible |
+  |---|---|---|---|---|
+  | tissus | 0,10 / 0,03 / 0,04 | 0,05 / 0,04 / 0,06 | 0,07 / 0,02 / 0,04 | 0,19 / 0,22 / 0,21 |
+  | feutres | 0,05 / −0,01 / 0,03 | 0,02 / 0,00 / 0,03 | 0,05 / 0,00 / 0,02 | 0,19 / 0,16 / 0,20 |
+  | cuirs | 0,55 / 0,17 / 0,38 | 0,19 / 0,06 / 0,24 | 0,19 / 0,02 / 0,12 | 0,19 / 0,07 / 0,29 |
+  | bois | 0,38 / 0,14 / 0,37 | 0,15 / 0,04 / 0,18 | 0,16 / 0,02 / 0,08 | 0,04 / 0,07 / 0,06 |
+  | papiers | 0,08 / 0,00 / 0,08 | 0,05 / 0,00 / 0,05 | 0,05 / 0,00 / 0,02 | 0,09 / 0,04 / 0,09 |
+  | pierres | 0,07 / 0,18 / 0,14 | 0,03 / 0,02 / 0,03 | 0,04 / 0,01 / 0,02 | 0,10 / 0,05 / 0,05 |
+
+- **Ce que cela ne prouve pas** : les matières jugées ici sont celles qui ont servi à l'ajustement. Le banc dit que la loi est fidèle à ces mesures, pas qu'un réseau y gagne.
+- **Le bruit du capteur** (`labo.jumeaux.bruit`, 04:01 UTC, `moka_pot` et `rock`) : le rouge de MARTINE est trois à quatre fois plus bruité que le vert en variance (4e-5, 1,2e-5 et 1,9e-5 par unité de signal). Nos rendus donnent le même bruit aux trois couleurs.
+
