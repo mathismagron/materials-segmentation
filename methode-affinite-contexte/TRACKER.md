@@ -6407,3 +6407,10 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
   1. Sur la copie `A`, au moins 70 % de ces couples sont confondus aussi : le rendu est hors de cause, le contenu de nos scènes est à changer. Au plus 30 % : il manque quelque chose au rendu. Entre les deux : les deux, et l'on tranche couple par couple.
   2. Même compte sur `B`, `C` et `D`. La première copie où la part chute nomme le coupable : le relief, le motif de couleur, ou nos matières.
   3. Garde-fou : la copie `A` ne compte que si son erreur médiane sur les lampes de jugement est sous 15 % pour les non-métaux. Sinon la copie est trop mauvaise pour conclure.
+
+### E260. Dans un vrai tissu, le relief s'efface-t-il quand la couleur s'éclaircit ?
+
+- **Pourquoi** : E180 et E182 accusent les rebonds de lumière entre les fils. Nos reliefs ne sont qu'une inclinaison : la couleur n'y change rien. Avant de toucher au traceur, mesurer la loi sur de vraies matières.
+- **Mesure** (`labo.jumeaux.rebonds`) : les 84 matières d'UBO2014, photographiées sous 151 lampes. Chaque matière se compare à elle-même dans le rouge, le vert et le bleu : mêmes fils, mêmes lampes, seule la clarté change. Le relief est la différence entre deux lampes opposées, ce qui annule les motifs de couleur.
+- **Loi essayée**, dérivée de Langer 1999 (http://www.cim.mcgill.ca/~langer/MY_PAPERS/Langer-IJCV99.pdf) : contraste = K (1 − f ρ), `f` étant la part du ciel que bouchent les fils voisins.
+- **Critère, écrit le 2027-01-02 à 03:08 UTC avant la lecture** : la loi entre dans le traceur si, sur les tissus, feutres et tapis assez colorés, un seul `f` par classe ôte au moins la moitié de l'écart entre canaux. Sinon l'effet est d'une autre nature, et on regarde la matière en vraie géométrie.
