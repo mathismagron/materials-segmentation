@@ -6585,3 +6585,24 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 - **Changement** (`labo.apprendre --somme 3.5`) : la perte porte sur la somme des deux cotes, entre cellules et entre régions.
 - **Critère, écrit avant tout apprentissage** : deux bras partis de D1c, mêmes scènes, même graine, même nombre de pas, avec et sans la somme. Retenue si, sur le banc de développement (douze chaussures), l'ARI moyen de la chaîne gagne 0,03 au moins sur le bras témoin, sans perdre 0,02 sur les cinq vrais objets. Confirmée par une seconde graine, puis par des chaussures neuves.
 
+
+### E270. Où se perd vraiment la note : le niveau de coupe
+
+- **Diagnostic** (`labo.jumeaux.plafonds`, 2027-01-02 à 05:53 UTC), chaîne G, huit poses. « Pièces » : chaque pièce prend sa vraie matière. « Meilleur niveau » : la meilleure réunion possible avec ces mêmes avis.
+
+  | | pièces | meilleur niveau | niveau choisi par la règle | aire entre pièces |
+  |---|---|---|---|---|
+  | `sneakers`, **photo** | 0,986 | **0,918** | **0,742** | 0,978 |
+  | `sneakers`, copie fidèle | 0,986 | 0,936 | 0,776 | 0,966 |
+  | `sneakers`, cinq tirages de vraies matières | 0,984 | 0,930 | 0,826 | 0,964 |
+  | `sneakers`, trois tirages de nos matières | 0,987 | 0,945 | 0,845 | 0,990 |
+  | banc E268, trois chaussures | 0,961 | 0,938 | 0,841 | 0,997 |
+
+- **Ce que cela dit** : sur un objet riche en matières, les avis savent déjà presque tout, en vrai comme en simulation. La règle de coupe d'E239 réunit trop : deux grands groupes de matières différentes s'unissent à une cote de +1,3, alors que les réunions justes se font au-dessus de 3,3. Chaque faute de ce genre coûte 0,15 à 0,25. Elle avait été choisie sur des objets de cinq matières en moyenne.
+- **Idée** : avec S = biais − |z_i − z_j|², la cote entre deux groupes mêle la distance de leurs moyennes et leur dispersion. En retirant la moyenne de leurs cotes internes, il reste la seule distance des moyennes. Le seuil ne dépend plus de l'objet. Une aide va aux petits groupes, dont la cote est moins sûre. Code : `reunir.par_la_cote(ecart, aide)`, niveau `ec_<seuil>_<aide>`.
+- **Ce qui devrait me rendre prudent** : E118 a rejeté la même idée le 28 décembre, avec d'autres réseaux. Elle perdait `minotaur`, `Shoe` et `sneakers`.
+- **Réglage**, sur les lectures ci-dessus et cinq copies de `moka_pot`, sans compter la photo de `sneakers` : seuil 1,5, aide 1. Moyenne des vingt-deux lectures : 0,92, contre 0,85 pour la règle d'aujourd'hui et 0,90 pour un même niveau fixe partout. J'ai vu la note de la photo de `sneakers` (0,90) en faisant ce tableau : **elle ne prouvera donc rien**.
+- **Critère, écrit le 2027-01-02 à 06:25 UTC, avant de lire aucun objet simple avec cette règle** :
+  1. `Shoe`, `minotaur` et `plate` en photo, et leurs copies : la moyenne ne perd pas plus de 0,02 sur la règle d'aujourd'hui. Sinon la règle est rejetée ou limitée.
+  2. Douze chaussures neuves du banc : +0,05 au moins.
+  3. Les autres objets de développement (`dev2`, `dev3`, OpenIllumination, `juge230` ouvert) : pas plus de 0,02 perdu en moyenne.
