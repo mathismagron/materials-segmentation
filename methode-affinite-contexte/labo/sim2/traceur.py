@@ -27,6 +27,7 @@ V4 = mi.Vector4f
 PI = math.pi
 ECART = 1e-3        # mm, départ d'un rayon hors de sa surface
 FLOU_BRILLANT = 0.3  # `blur_glossy` de `rendre.py`
+ENTREE, SOUS = 0.35, 12  # part des rayons qui entrent sous une surface sombre, et rayons en plus là où la lumière entre (`tracer_net`)
 ECRETAGE = 300.0    # somme RVB au-delà de laquelle une contribution indirecte est bornée. Cycles : 30 (`sample_clamp_indirect` = 10), à remettre pour s'y comparer
 ROULETTE = 20.0     # survie d'un chemin de poids w : w * ROULETTE. À 1, un reflet sur du plastique noir (0,05) passait une fois sur 20, 20 fois trop clair : des points blancs
 N_MAT = 40
@@ -170,6 +171,7 @@ class Scene:
         self.varie = any(m.get("phase") for m in mats)
         self.sss, self.metal = any(m.get("sss_mm") for m in mats), any(m["metal"] for m in mats)
         self.matiere = e[: self.n_objet]
+        self.sousface = torch.tensor([bool(m.get("sss_mm")) for m in mats], device="cuda")
         self.bruyante = torch.tensor([bool(m.get("sss_mm") or m["metal"] or m.get("verre")) for m in mats], device="cuda")
         if Scene.tables is None:
             with np.load(Path(__file__).with_name("tables_cycles.npz")) as z:
@@ -494,7 +496,7 @@ def normale_visible(q, a, aniso, u, vern):
 def rebondir(q, u0, u):
     """Tire une direction. Rend (L, probabilités des lobes, vrai si diffus, vrai si la lumière entre sous la surface, sa probabilité)."""
     wd = dr.lerp(q.wd1, q.wd2, q.w2)
-    dessous = dr.select(q.sss > 0, moyenne(q.rho) * wd, 0)
+    dessous = dr.select(q.sss > 0, dr.maximum(moyenne(q.rho), ENTREE) * wd, 0)  # une matière sombre renvoie peu, mais c'est ce peu qui se voit : entrer au moins aussi souvent que dans une claire (E259)
     pd = moyenne(q.rho) * wd * dr.select(q.sss > 0, 0, 1) + dr.select(q.fond > 0, moyenne(q.rho), 0) + q.asheen + 1e-4
     p1, p2, pc = (1 - q.w2) * q.ab1, q.w2 * q.ab2, q.acoat
     total = pd + p1 + p2 + pc + dessous
@@ -773,9 +775,12 @@ def tracer_net(sc, spp=32, graine=0, fois=3, adapte=0.0, **k):
     p, v = k["pixels"], torch.as_tensor(k["vue"], device="cuda")
     d = torch.einsum("nij,nj->ni", R[v], torch.stack([(p[:, 0] - cx) / k["focale"], (p[:, 1] - cy) / k["focale"], torch.ones(len(p), device="cuda")], 1))
     f, _ = sc.maillage_objet.premier(C[v], d / d.norm(dim=1, keepdim=True))
-    i = torch.nonzero((f >= 0) & sc.bruyante[sc.matiere[f.clamp_min(0)]])[:, 0]
-    if len(i) > 50:
-        z = tracer(sc, spp=(fois - 1) * spp, graine=graine + 7919, **{**k, "pixels": p[i], "vue": v[i]})
-        for x, ajout in zip(r[:3] if separer else (y,), z):
-            x[i] = (x[i] + (fois - 1) * ajout) / fois
+    mat, deja = sc.matiere[f.clamp_min(0)].long(), 1
+    for classe, n in ((sc.bruyante, fois), (sc.sousface, SOUS)):  # la lumière qui entre sous la surface garde trois à six fois plus de grain que le métal (E259)
+        i = torch.nonzero((f >= 0) & classe[mat])[:, 0]
+        if len(i) > 50 and n > deja:
+            z = tracer(sc, spp=(n - deja) * spp, graine=graine + 7919 * n, **{**k, "pixels": p[i], "vue": v[i]})
+            for x, ajout in zip(r[:3] if separer else (y,), z):
+                x[i] = (deja * x[i] + (n - deja) * ajout) / n
+        deja = n
     return r

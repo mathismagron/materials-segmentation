@@ -468,7 +468,7 @@ def principal():
             I = []
             for z in range(0, len(v["pix"]), 400_000):
                 px = v["pix"][z:z + 400_000]
-                rad = o.tracer(k, px, a.spp, 1000 + k, {x: y[z:z + 400_000] if torch.is_tensor(y) else y for x, y in r.items()}, flou=FLOU)
+                rad = o.tracer(k, px, a.spp, 1000 + k, {x: y[z:z + 400_000] if torch.is_tensor(y) else y for x, y in r.items()}, flou=FLOU, mat=v["mat"][z:z + 400_000])
                 I.append(capteur(o, rad * correction[n](k, px, k) if n in correction else rad, k, 7 * k + z))
             I = torch.cat(I)
             c = v["cadre"]

@@ -6649,3 +6649,21 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
   | meilleur niveau de chaque objet | 0,956 | |
 
   La chance a priori n'apporte rien ici, et retirer la cote interne fait perdre. Le gain d'E271 peut donc venir des huit objets qui l'ont réglée. Le niveau de coupe coûte bien, là aussi, près de 0,08. Le critère 1 reste à lire, mais je n'adopte rien avant.
+
+### E272. Ce qui trahit encore une copie : le détail, angle par angle
+
+- **Outils** : `labo.jumeaux.reste` compare photo et copie, lampe par lampe, par matière et par angle du demi-vecteur (niveau, dispersion, détail d'un pixel à l'autre). `labo.jumeaux.grain` mesure le grain du calcul avec deux graines. Diagnostic sur des objets de réglage, 2027-01-02, 06:46 à 07:00 UTC.
+- **Ce qui est bien copié** : `rock`, la copie suit la photo à 4 % près, pixel par pixel et lampe par lampe, avec un accord de 0,91 sur le détail. Le traceur et la géométrie ne sont donc pas en cause sur une matière mate.
+- **Cause trouvée, dans le simulateur** : le plastique noir et le marbre d'usine montraient trois à quatre fois trop de détail (0,25 à 0,46 pour 0,10, et 0,30 pour 0,07), même sans tuile de relief. C'était le grain du calcul de la diffusion sous la surface. Sur une matière sombre, presque aucun rayon n'entrait, et les rares qui ressortaient pesaient trop.
+- **Correction** (`traceur.ENTREE`, `traceur.SOUS`) : les rayons entrent plus souvent, avec un poids corrigé, et ces seules matières reçoivent douze fois plus de rayons.
+
+  | grain du calcul, 24 à 35° | avant | après | photo, tout détail compris |
+  |---|---|---|---|
+  | plastique satiné noir | 0,36 | 0,05 | 0,10 |
+  | pierre polie | 0,29 | 0,06 | 0,07 |
+
+  La moyenne ne bouge pas : rapport de 0,999, 1,000 et 1,000 pour trois clartés. Le rendu en grand était un peu moins touché, car il donnait déjà trois fois plus de rayons à ces matières.
+- **Portée** : 10 % des plastiques satinés, 15 % des brillants, toutes les cires et 3 % du reste ont cette diffusion. Un réseau pouvait y reconnaître un plastique à son grain, ce qu'aucune photo ne permet. L'effet sur les notes reste à mesurer.
+- **Ce n'est pas le grain des autres matières** : 0,005 à 0,02, sous celui de l'appareil.
+- **Défaut du relevé, pas du simulateur** : sur les matières sombres et lisses (plastique noir, similicuir argenté), la copie fidèle a deux fois trop de détail, car la normale lue pixel par pixel prend le grain de la photo. C'est une des raisons pour lesquelles le juge reconnaît encore la copie A.
+- **Reste ouvert** : près du reflet, le détail de certaines vraies matières double (`couche_verte` 0,12 à 0,27). Nos copies ne le rendent pas (0,09). Un seul tirage, à confirmer.

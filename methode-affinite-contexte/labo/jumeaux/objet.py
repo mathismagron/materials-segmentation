@@ -161,6 +161,7 @@ class Objet:
         sc.varie = any(m.get("phase") for m in mats)
         sc.rebond = any(m.get("rebond") for m in mats)
         sc.sss = any(m.get("sss_mm") for m in mats)
+        self.dessous = torch.tensor([bool(m.get("sss_mm")) for m in mats], device=DEV)
         gros, d = [], 0
         for i, ref in enumerate(tuiles or []):
             if ref:
@@ -183,7 +184,14 @@ class Objet:
         c[:nf, :, :3] = (couleurs[e] if len(couleurs) == self.K else couleurs)[:, None]
         sc.coins, sc.table = T.tampon(c), T.tampon(tab)
 
-    def tracer(self, k, pix, spp, graine=0, releve=None, flou=0.0, **o):
+    def tracer(self, k, pix, spp, graine=0, releve=None, flou=0.0, mat=None, **o):
+        """`mat` [n] : matière de chaque pixel. Celles où la lumière entre sous la surface reçoivent `T.SOUS` fois plus de rayons, comme en production."""
         R, C, foc, cen, Lp, La = self.camera(k)
-        return T.tracer(self.scene, R[None], C[None], foc, cen, Lp[None], La[None], self.s.leds["mu"], self.s.leds["I0"] * self.gain, pix, torch.zeros(len(pix), dtype=torch.long, device=DEV), spp=spp, graine=graine,
-                        releve=releve, flou=flou, **o)[0]
+        f = lambda q, n, g, r: T.tracer(self.scene, R[None], C[None], foc, cen, Lp[None], La[None], self.s.leds["mu"], self.s.leds["I0"] * self.gain, q, torch.zeros(len(q), dtype=torch.long, device=DEV), spp=n, graine=g,
+                                        releve=r, flou=flou, **o)[0]
+        y = f(pix, spp, graine, releve)
+        if mat is not None and self.scene.sss:
+            i = torch.nonzero(self.dessous[mat.clamp_min(0)] & (mat >= 0))[:, 0]
+            if len(i):
+                y[i] = (y[i] + (T.SOUS - 1) * f(pix[i], (T.SOUS - 1) * spp, graine + 7919, {a: b[i] if torch.is_tensor(b) else b for a, b in releve.items()} if releve else None)) / T.SOUS
+        return y
