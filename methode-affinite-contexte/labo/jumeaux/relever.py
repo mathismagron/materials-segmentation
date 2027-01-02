@@ -35,7 +35,7 @@ SORTES = (("aluminium", "metal:aluminium"), ("laiton", "metal:laiton"), ("bronze
           ("tissu", "tissu"), ("bande", "tissu"), ("maille", "tissu"), ("lacet", "tissu"), ("ruban", "tissu"), ("doublure", "tissu"), ("incertain", "plastique_mat"))
 # log r1, log(r2 / r1), poids du second lobe, log F0, rugosité du diffus, duvet, rugosité du duvet, vernis
 BAS = np.array([math.log(0.05), math.log(1.1), 0.0, math.log(0.01), 0.0, 0.0, 0.2, 0.0])
-HAUT = np.array([math.log(1.0), math.log(6.0), 0.95, math.log(0.30), 1.0, 0.6, 0.8, 0.0])  # F0 jusqu'à 0,30 : à 0,10, presque toutes les matières butaient et l'épaule du reflet manquait (E259)
+HAUT = np.array([math.log(1.0), math.log(6.0), 0.95, math.log(0.10), 1.0, 0.6, 0.8, 0.0])  # F0 jusqu'à 0,30 essayé au second tour du juge : rien de gagné, et l'émail de `plate` délavé (E259)
 BAS_M = np.array([math.log(0.04), math.log(1.1), 0.0, math.log(0.10), 0.0, 0.0, 0.4, 0.0])
 HAUT_M = np.array([math.log(0.7), math.log(8.0), 0.9, math.log(0.98), 0.0, 0.0, 0.4, 0.0])
 
@@ -58,6 +58,24 @@ def poids_mesures(I, S0, ok, plancher):
     """Poids de chaque mesure : bruit relatif de 4 %, et un reflet calculé à 30 % près."""
     s = 0.04 * I.clamp_min(0) + 0.30 * S0 + plancher
     return ok / s**2
+
+
+def voisine(v, x):
+    """Normale médiane sur 3 x 3 pixels de la même matière, ou rien si la vue n'est lue que sur des pixels épars."""
+    c = v["cadre"]
+    h, w = c[1] - c[0], c[3] - c[2]
+    if len(v["pix"]) < 0.02 * h * w or "y" not in v or len(v["pix"]) in (14_000, 42_000):
+        return None
+    i = torch.as_tensor((v["y"] - c[0]) * w + v["x"] - c[2], device=DEV)
+    t_ = torch.full((3, h * w), torch.nan, device=DEV)
+    t_[:, i] = x.T
+    mat = torch.full((1, h * w), -2.0, device=DEV)
+    mat[0, i] = v["mat"].float()
+    u = lambda z: torch.nn.functional.unfold(z.view(len(z), 1, h, w), 3, padding=1)[:, :, i]
+    k = u(t_)
+    memes = u(mat + 3)[0] == (v["mat"].float() + 3)[None]
+    k = torch.where(memes[None], k, torch.nan)
+    return torch.nn.functional.normalize(torch.nan_to_num(torch.nanmedian(k, 1).values).T + 1e-6 * v["N"], dim=1)
 
 
 @torch.no_grad()
@@ -115,7 +133,21 @@ def relever(o, v, leds, tours=3, spp=24, releve=None, relief=True, graine=11):
             cosn = (x * N).sum(1, keepdim=True)
             lim = math.cos(math.radians(55))
             x = torch.where(cosn < lim, torch.nn.functional.normalize(x + (lim - cosn).clamp_min(0) * 1.5 * N, dim=1), x)
-            releve["n"] = torch.where((vu & touche)[:, None], x, N)
+            # Une normale n'est gardée que si elle explique vraiment mieux les lampes vues que ses voisines, ou que la forme seule (E259 : sinon des pixels brillants partent de travers et sortent noirs sous une lampe)
+            R_, S_, Y = lum(releve["rho"])[:, None], lum(S0), torch.log(lum(I).clamp_min(0) + plancher)
+            droit = (a * N[:, None]).sum(2).clamp_min(0)  # ce que la forme seule reçoit de chaque lampe
+            lit = ok & (lum(I) > 0.5 * lum(S0) + 0.3 * R_ * droit)
+            def cout(z):
+                c = (a * z[:, None]).sum(2).clamp_min(0)
+                eteint = (lit & (c < 0.3 * droit)).sum(1)  # une lampe que la photo montre et que cette normale éteint
+                return ((torch.log(R_ * (c + indirect) + S_ + plancher) - Y).abs().clamp(max=2) * ok).sum(1) / ok.sum(1).clamp_min(1) + 0.5 * eteint
+            mieux, c0 = x, cout(x)
+            for z, marge in ((voisine(v, x), 0.01), (N, 0.02)):
+                if z is not None:
+                    cz = cout(z)
+                    m = cz < c0 + marge
+                    mieux, c0 = torch.where(m[:, None], z, mieux), torch.where(m, cz, c0)
+            releve["n"] = torch.where((vu & touche)[:, None], mieux, N)
         elif not relief:
             releve["n"] = N.clone()
     return releve
