@@ -6711,6 +6711,8 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 - **Limite connue d'avance** : P9 porte l'essentiel de la chaîne, et elle reste figée ici. E242 a déjà vu D1 s'améliorer seul sans que la somme bouge. Si cela se répète, le simulateur est jugé sur D1 seul, et la question de P9 reste ouverte.
 - **Corrigé dans la réserve** : le banc suit la loi d'avant (`v4+vrais`), avec le grain corrigé, et non la nouvelle. Il n'avantage donc pas le nouveau bras.
 - **E269 dans la foulée** : deux graines de plus, sur les scènes de la nouvelle loi, avec `--somme 3.5`, contre les deux bras `ma` et `mb`. Même mesure, même critère. Il remplace celui écrit dans la fiche d'E269.
+- **Second amendement, 09:11 UTC, toujours avant toute scène : un troisième bras.** E277 et E278 ont montré ce qui manque à l'usine. `ea` et `eb` : mêmes graines, loi `m` plus `--erreurs` (E279). La comparaison principale devient **`e` contre `n`**, le nouveau simulateur complet contre l'ancien, avec la règle ci-dessus. `m` contre `n` et `e` contre `m` disent d'où vient l'effet, sans autre conclusion. E269 part des scènes `e` et se compare au bras `e`.
+- **Vrais objets, deux précisions** : `buddha` et `minotaur` se lisent avec les bons flashs, pour tous les bras. `minotaur` et `Shoe` ont servi à choisir les erreurs ajoutées : ils ne comptent pas.
 - **Point de la critique que je ne suis pas** : il faudrait rendre à la perte les avis de P9 d'avant `--rapprocher`. Ce rapprochement imite P9 sur de vraies photos, où elle voit les matières plus proches. Le réseau lit la version rapprochée, et la perte juge la même : les deux sont cohérents.
 
 ### E275. Apprendre le regroupement entier : à quelles conditions retenter
@@ -6857,4 +6859,20 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
   - Les flashs : là où l'ancienne place prédit une ombre portée et la nouvelle de la lumière, la photo est sombre dans 0 à 2 % des cas. Dans le cas inverse, elle l'est dans 30 à 66 %. Quatre poses.
   - Le flash 40 : seul coefficient nul parmi 572 dans le fichier des auteurs. Erreur de ton, pas de gain, de −1,2 sur les pixels sombres à 0 sur les clairs (logarithme).
   - **Le reflet varie 3 à 4 fois plus à l'intérieur d'une vraie matière que dans une copie à un reflet par matière** : demi-largeur de 0,90 pour la patine et de 1,07 pour le marbre, contre 0,25 et 0,33. Une part est bien attachée à la surface (accord de rang de 0,63 et 0,48 d'une pose à l'autre). Une autre ne l'est pas (0,16 entre deux moitiés des lampes, sur le marbre).
+
+### E279. Les erreurs d'une vraie prise de vue, ajoutées au simulateur
+
+- **Audit du code par un agent neuf**, 300 tirages : l'usine simulait déjà le bruit, le flou, la pose et un gain par lampe. Il manquait ou il était trop faible :
+
+  | | simulé jusqu'ici | mesuré sur de vraies photos | avec `--erreurs` |
+  |---|---|---|---|
+  | gain d'une lampe d'une pose à l'autre | aucun, le même partout | 0,03 à 0,10, et des photos franchement fausses | 0,01 à 0,10 dans 80 % des scènes, et 0,5 à 3 % de photos fausses dans 30 % |
+  | erreur d'éclairement lente | 0,005 à 0,017 | 0,025 à 0,10, matière comprise | 0,01 à 0,12 dans 80 % des scènes |
+  | lampes toutes décalées ensemble | jamais | le cas de Bonn | 0,5 à 6 % de leur distance dans 30 % |
+  | pente du maillage déformé | perdue dans 75 % des scènes, à cause du grain du scan | | rendue à l'extraction |
+  | reflet qui varie dans une matière non métallique | 0,045 sur ln(rugosité), F0 constant | dispersion 3 à 4 fois celle d'un reflet unique | 0,04 à 0,30 sur ln(rugosité), 0,04 à 0,60 sur ln(F0), de 2,5 à 50 mm |
+
+- **Code** : `labo/sim2/erreurs.py`, option `--erreurs`, éteinte par défaut. L'image est tracée avec les vraies valeurs, l'extraction reçoit les fausses.
+- **Essai sur trois chaussures sous deux appareils, 09:10 UTC** : le résidu que lit D1 passe de 0,27 à 0,43 à **0,35 à 0,66**. Il vaut 0,44 sur `sneakers` et 0,70 sur `moka_pot`. Aucune valeur non finie.
+- **Le risque, dit d'avance** : apprendre avec ces erreurs peut aussi rendre D1 trop tolérant, et lui faire réunir des matières proches. C'est E274 qui tranche.
 
