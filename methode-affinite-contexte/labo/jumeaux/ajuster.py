@@ -47,7 +47,7 @@ def eon(nl, nv, lv, sigma, rho):
     return nl * rho * (a + b * t + ems * (1 - (a * math.pi + b * G(nv))) * (1 - (a * math.pi + b * G(nl))))
 
 
-def modele(q, rho, V, L, pentes, efface, metal=None):
+def modele(q, rho, V, L, pentes, efface, moyenne=True):
     """Réflectance fois cosinus de la lampe [m, n, 3] de `m` matières aux `n` couples (V, L) [n, 3], moyennée sur des pentes [m, p, 2]. `q` [m, 7] réel, `rho` [m, 3], `efface` [m] : f d'E260."""
     r1, ratio, w2, f0, sigma, sheen, sr = q.unbind(1)
     r2 = (r1 * ratio).clamp(max=1)
@@ -78,7 +78,8 @@ def modele(q, rho, V, L, pentes, efface, metal=None):
     duvet = (sh * wz / math.pi * (A / l2.clamp_min(1e-9)) ** 2)[..., None]
     reste = (1 - sh) * (1 - (c(f0) + (1 - c(f0)) * 0.05))
     dif = torch.stack([eon(d(N((1 - efface * rho[:, k])[:, None, None]), L).clamp_min(1e-4), nv, (V * L).sum(-1)[None, None], c(sigma), c(rho[:, k])) for k in range(3)], -1)
-    return (dif * reste[..., None] + spec * (1 - sh)[..., None] + duvet).mean(1)
+    y = dif * reste[..., None] + spec * (1 - sh)[..., None] + duvet
+    return y.mean(1) if moyenne else y
 
 
 def ajuster(Y, V, L, s_pente, efface, metal, tours=900, departs=6):
@@ -117,6 +118,41 @@ def ajuster(Y, V, L, s_pente, efface, metal, tours=900, departs=6):
     return mieux[1], mieux[2], e.flatten(1).median(1).values, e.mean((1, 2))
 
 
+def contraste(q, rho, s_pente, efface, n=160):
+    """[m, 3] : contraste de l'ombrage entre deux lampes opposées à 50 degrés, vu de face, tel que `rebonds.py` le mesure, reflet compris."""
+    u = (torch.arange(n, device=DEV) + 0.5) / n
+    ang = torch.arange(n, device=DEV) * 2.399963
+    P = (torch.sqrt(-2 * torch.log(1 - u))[:, None] * torch.stack([ang.cos(), ang.sin()], 1))[None] * s_pente[:, None, None]
+    c = []
+    for p in (0.3, 1.2, 2.2, 2.9):
+        t = math.radians(50)
+        L = torch.tensor([[math.sin(t) * math.cos(p), math.sin(t) * math.sin(p), math.cos(t)], [-math.sin(t) * math.cos(p), -math.sin(t) * math.sin(p), math.cos(t)]], device=DEV)
+        y = modele(q, rho, torch.tensor([[0.0, 0, 1]], device=DEV).expand(2, 3), L, P, efface, moyenne=False)  # [m, n, 2, 3]
+        y = y / y.mean(1, keepdim=True)
+        c.append((y[:, :, 0] - y[:, :, 1]).std(1) / 2)
+    return torch.stack(c).mean(0)
+
+
+def force_et_effacement(q, rho, C, classes, F=np.linspace(0, 1, 21)):
+    """Le reflet étant connu : `f` de chaque classe et pente de chaque matière qui redonnent le contraste mesuré `C` [m, 3] des trois canaux. Rend f par classe, pentes, et l'erreur entre canaux sans et avec effacement."""
+    S = torch.linspace(0.02, 1.0, 50, device=DEV)
+    f_, s_, avant, apres = {}, torch.zeros(len(C), device=DEV), {}, {}
+    for c in sorted(set(classes)):
+        i = torch.tensor([k for k, x in enumerate(classes) if x == c], device=DEV)
+        essais = []
+        for f in F:
+            e = torch.full((len(i),), float(f), device=DEV)
+            T = torch.stack([contraste(q[i], rho[i], s.expand(len(i)), e) for s in S])  # [s, m, 3]
+            d = T.clamp_min(1e-4).log() - C[i].clamp_min(1e-4).log()
+            j = d.mean(-1).abs().argmin(0)
+            r = d[j, torch.arange(len(i), device=DEV)]
+            col = torch.tensor([np.ptp(x) > 0.1 for x in rho[i].cpu().numpy()], device=DEV)
+            essais.append((float(((r - r.mean(1, keepdim=True))[col] ** 2).mean().sqrt()) if col.any() else 0.0, float(f), S[j]))
+        m = min(essais, key=lambda x: x[0])
+        f_[c], s_[i], avant[c], apres[c] = m[1], m[2], essais[0][0], m[0]
+    return f_, s_, avant, apres
+
+
 def couples(d, vmax=50, lmax=65, n=2500, graine=0):
     th = torch.rad2deg(torch.acos(d[:, 2].clamp(-1, 1)))
     v, l = torch.nonzero(th < vmax)[:, 0], torch.nonzero(th < lmax)[:, 0]
@@ -151,9 +187,14 @@ def btf(a):
             M[k.to(DEV)] = valeurs(m, t, dd[v].expand(len(t), 3)).mean(0)[i[k, 1].to(DEV)]
         Y.append(M)
     classes = [n[:-2] for n in noms]
+    C = torch.tensor([R[n]["finesses"]["1"] for n in noms], dtype=torch.float32, device=DEV)
     K = torch.tensor([np.mean(np.array(R[n]["finesses"]["1"]) / (1 - F[c] * np.array(R[n]["rho"]))) / 1.19 for n, c in zip(noms, classes)], dtype=torch.float32, device=DEV)
-    q, rho, med, moy = ajuster(torch.stack(Y), dd[i[:, 0]], dd[i[:, 1]], K, torch.tensor([F[c] for c in classes], device=DEV), torch.zeros(len(noms), dtype=torch.bool, device=DEV))
-    ecrire(a.sortie, noms, classes, q, rho, med, moy, {"pente": [round(float(x) * 1.414, 3) for x in K]})
+    for tour in range(3):  # le reflet, puis le relief et son effacement sachant ce reflet, et on recommence : un reflet blanc imite l'effacement, il ne faut pas le compter deux fois
+        q, rho, med, moy = ajuster(torch.stack(Y), dd[i[:, 0]], dd[i[:, 1]], K, torch.tensor([F[c] for c in classes], device=DEV), torch.zeros(len(noms), dtype=torch.bool, device=DEV), tours=500 if tour < 2 else 900, departs=3 if tour < 2 else 6)
+        F, K, avant, apres = force_et_effacement(q, rho, C, classes)
+        print("tour", tour, {c: f"f {F[c]:.2f} écart entre canaux {avant[c]:.3f} -> {apres[c]:.3f}" for c in F}, flush=True)
+    gros = [float(np.mean(R[n]["finesses"]["3"]) / np.mean(R[n]["finesses"]["1"])) for n in noms]  # ce qui reste du contraste à 0,27 mm
+    ecrire(a.sortie, noms, classes, q, rho, med, moy, {"pente": [round(float(x) * 1.414, 3) for x in K], "pente_vue": [round(float(x) * 1.414 * g, 3) for x, g in zip(K, gros)], "effacement": [F[c] for c in classes]})
 
 
 def merl(a):
@@ -178,7 +219,7 @@ def merl(a):
         y = np.stack([x[k + j * 90 * 90 * 180] * e for j, e in enumerate((1 / 1500, 1.15 / 1500, 1.66 / 1500))], 1)
         noms.append(f.stem), Y.append(torch.as_tensor(np.maximum(y, 0), dtype=torch.float32, device=DEV) * L[:, 2:].to(DEV))
     def classe(n):
-        for c, m in (("metal", ("alum", "brass", "nickel", "steel", "chrome", "tungsten", "ss440", "hematite", "bronze", "silver-metallic", "gold-metallic", "copper")), ("caoutchouc", ("rubber", "latex")), ("tissu", ("fabric", "felt", "polyethylene-x", "velvet", "nylon")),
+        for c, m in (("metal", ("aluminium", "brass", "nickel", "steel", "chrome", "tungsten", "ss440", "hematite", "bronze", "silver-metallic", "gold-metallic", "copper")), ("caoutchouc", ("rubber", "latex")), ("tissu", ("fabric", "felt", "polyethylene-x", "velvet", "nylon")),
                      ("bois", ("maple", "oak", "walnut", "cherry", "pine", "fruitwood", "colonial", "natural-209", "ipswich", "special", "pickled")), ("mousse", ("foam", "sponge")), ("peinture", ("paint",)), ("pierre", ("marble", "aventurnine", "obsidian", "jasper", "pearl")),
                      ("plastique", ("plastic", "phenolic", "acrylic", "delrin", "teflon", "pvc", "polyurethane", "polyethylene", "neoprene", "specular", "diffuse"))):
             if any(x in n for x in m):

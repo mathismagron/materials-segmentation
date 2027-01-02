@@ -25,7 +25,7 @@ FLOU, BRUIT = 0.45, ((5e-9, 3e-10, 1.3e-9), (4e-5, 1.2e-5, 1.85e-5))  # variance
 # Chaque copie dit d'où viennent la couleur, le relief et le reflet. photo : lu pixel par pixel. uni : une couleur par matière (`unir`). maille : le maillage seul. usine : une matière de nos lois
 VERSIONS = {"A": ("photo", "photo", "regle"), "B": ("photo", "maille", "regle"), "C": ("uni", "photo", "regle"), "D": ("uni", "usine", "usine"), "E": ("photo", "photo", "usine"), "F": ("uni", "usine", "regle"),
             "I": ("photo", "usine", "usine"),
-            "G": ("uni", "mesuree", "mesuree"), "H": ("photo", "mesuree", "mesuree"), "J": ("clarte", "photo", "regle"), "K": ("teinte", "photo", "regle"), "L": ("lisse", "photo", "regle"), "M": ("fin", "photo", "regle"), "N": ("uni", "mesuree", "regle")}  # G : la copie D, avec la loi du relief mesurée sur de vraies matières (E260)
+            "G": ("uni", "mesuree", "mesuree"), "H": ("photo", "mesuree", "mesuree"), "J": ("clarte", "photo", "regle"), "K": ("teinte", "photo", "regle"), "L": ("lisse", "photo", "regle"), "M": ("fin", "photo", "regle"), "N": ("uni", "mesuree", "regle"), "P": ("photo", "photo", "unique"), "Q": ("uni", "photo", "usine"), "R": ("uni", "photo", "mesuree")}  # G : la copie D, avec la loi du relief mesurée sur de vraies matières (E260)
 # Matière annoncée par l'annotation -> sorte de nos lois (`labo.sim2.matieres.SORTES`), premier mot trouvé
 SORTES = (("aluminium", "metal:aluminium"), ("laiton", "metal:laiton"), ("bronze", "metal:bronze"), ("dorure", "metal:or"), ("couche_verte", "pierre_brute"), ("marbre", "pierre_polie"), ("peinture", "laque"), ("bois_laque", "bois_verni"),
           ("bois", "bois_brut"), ("ceramique", "email"), ("plastique_noir", "plastique_satine"), ("film", "plastique_satine"), ("plastique", "plastique_satine"), ("mousse", "mousse"), ("caoutchouc", "caoutchouc"), ("daim", "daim"),
@@ -380,8 +380,15 @@ def principal():
     usine = {}
     for n in d:  # « D2 » : la version D, second tirage
         couleur, relief, reflet = VERSIONS[n[0]]
-        F, tuiles = d_usine(o, float(torch.median((V[0]["P"] - t(o.camera(regl[0])[1])).norm(dim=1))) / o.camera(regl[0])[2][0], int(n[1:] or 0), relief == "mesuree") if relief in ("usine", "mesuree") or reflet == "usine" else (None, None)
-        usine[n] = (F if reflet in ("usine", "mesuree") else mats, tuiles if relief in ("usine", "mesuree") else None)
+        F, tuiles = d_usine(o, float(torch.median((V[0]["P"] - t(o.camera(regl[0])[1])).norm(dim=1))) / o.camera(regl[0])[2][0], int(n[1:] or 0), "mesuree" in (relief, reflet)) if {relief, reflet} & {"usine", "mesuree"} else (None, None)
+        if reflet == "unique":  # témoin : le même reflet partout. Si la copie garde les confusions, la couleur et le relief lus les expliquent à eux seuls
+            j = int(np.argmax([(V[0]["mat"] == i).sum().item() for i in range(o.K)]))
+            ici = [mats[j]] * o.K
+        elif reflet == "regle" and relief == "mesuree":  # le reflet réglé, mais le relief et son effacement par la loi mesurée
+            ici = [{**m, **{k: f[k] for k in ("ampA", "rebond") if k in f}} for m, f in zip(mats, F)]
+        else:
+            ici = F if reflet in ("usine", "mesuree") else mats
+        usine[n] = (ici, tuiles if relief in ("usine", "mesuree") else None)
         if tuiles:
             bilan[f"usine_{n}"] = [[o.noms[i], F[i]["sorte"], tuiles[i], round(float(F[i]["r1"]), 3)] for i in range(o.K)]
     uv = o.coordonnees()

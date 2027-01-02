@@ -24,6 +24,7 @@ CLASSES = {
 BORNES = (0.12, 6.0)
 # classe de nos tuiles -> classes mesurées où tirer le reflet
 REFLETS = {"tissu": ("fabric", "fabric", "carpet"), "duveteux": ("felt", "felt", "carpet"), "cuir": ("leather",), "bois": ("wood",), "pierre": ("stone",), "papier": ("wallpaper",)}
+SANS_REFLET = {"daim", "nubuck", "satin", "cuir_verni", "suede"}  # leur duvet ou leur lustre est leur signature, et UBO2014 n'en a pas
 
 
 @lru_cache(1)
@@ -56,8 +57,14 @@ def caler(desc, graine, geo=None, reflets=True):
         coin = np.repeat(np.asarray(geo["e"]), 3)
         for c in ("r1", "r2", "f0"):
             geo[c] = np.array(geo[c], np.float32)
+    vrai = list(range(len(d["mats"])))  # deux fiches d'une même matière vraie (autre grain, nervures) gardent le même reflet et le même effacement
+    if geo is not None and "e_vrai" in geo:
+        e, w = np.asarray(geo["e"]), np.asarray(geo["e_vrai"])
+        vrai = [int(w[np.argmax(e == i)]) if (e == i).any() else i for i in vrai]
+    tirages = {}
     for i, m in enumerate(d["mats"]):
-        tirage, a_part = (alea.gauss(0, 1), alea.gauss(0, 0.12)), random.Random(f"reflet {graine} {i}")  # tirés pour toutes : une matière de plus ne change pas les suivantes
+        tirage = tirages.setdefault(vrai[i], (random.Random(f"relief {graine} {vrai[i]}").gauss(0, 1), random.Random(f"rebond {graine} {vrai[i]}").gauss(0, 0.12)))
+        a_part = random.Random(f"reflet {graine} {vrai[i]}")
         if m.get("metal") or m.get("verre") or "mesuree" in m or m.get("sorte") == "trou":
             continue
         classe = m.get("substance") or m.get("sur")
@@ -71,7 +78,7 @@ def caler(desc, graine, geo=None, reflets=True):
             vue = Fiches.lire(tuple(m["tuileA"]), "vue", 0.27)
             if vue > 0.01:
                 m["ampA"] = min(BORNES[1], max(BORNES[0], pente * math.exp(sigma * tirage[0]) / vue))
-        if reflets and (x := reflet(a_part, classe)) and not m.get("vernis", 0) > 0.5:
+        if reflets and not {m.get("sorte"), m.get("nom")} & SANS_REFLET and (x := reflet(a_part, classe)) and not m.get("vernis", 0) > 0.5:
             m |= {"w2": x["w2"], "sigma": x["sigma"], "sheen": x["sheen"], "sheen_r": x["sheen_r"], "reflet_mesure": x}
             if geo is not None:
                 ici = coin == i

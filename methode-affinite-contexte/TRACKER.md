@@ -6418,11 +6418,16 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
   | `sneakers`, D1 entre photos (19) | 0,79 | 0,79 | 0,74 | 0,32 | 0,42 |
 
   Sur `moka_pot`, un seul couple est proche du seuil, aluminium et plastique noir. P9 y donne −1,0 sur la photo, puis −1,4, −2,0, −3,1, −3,8 de `A` à `D`. D1 : −2,5, −2,7, −1,9, −3,3, −4,9.
-- **Garde-fou respecté** : sur les lampes qui n'ont rien réglé, la copie `A` se trompe de 8 et 12 % sur `sneakers`, de 12 % sur `moka_pot`.
+- **Garde-fou** : sur les lampes qui n'ont rien réglé, la copie `A` se trompe de 8 et 12 % sur `sneakers` en tout, mais de 15 à 36 % sur trois matières selon la pose (talon, bande jaune, lacet). Sur `moka_pot`, le plastique noir fait 16 à 26 % : **le garde-fou y est manqué, cet objet ne compte pas**. Je l'avais d'abord écrit respecté, sur la moyenne que l'aluminium domine.
 - **Critère** : P9 passe (0,96 pour 0,70 demandé). D1 est juste dessous dans la photo (0,67) et dessus entre photos (0,79).
 - **Ce que cela dit** : quand la copie reçoit les vraies couleurs, le vrai relief et un reflet ajusté, nos réseaux y font les mêmes fautes que sur la photo. Quand elle reçoit nos matières, deux fautes sur trois disparaissent. Le relief au pixel compte peu. Le motif de couleur à l'intérieur d'une matière compte beaucoup, puis le reste de nos matières.
 - **Ce que cela ne dit pas** : deux objets, dont un seul avec beaucoup de couples. Et la copie `A` est faite avec les photos qu'elle imite.
-- **Cette mesure devient la boussole** : la part des couples confondus par une copie faite de nos matières doit monter de 0,35 vers 1, sans confondre ce que la photo sépare. Elle ne demande aucun apprentissage. Elle se règle sur `moka_pot`, `minotaur` et `Shoe`, jamais sur `sneakers`.
+- **Corrigé après trois critiques neuves, 2027-01-02 à 04:25 UTC.** La conclusion tient pour P9, moins pour D1, et se dit autrement : recopier la couleur et le relief de la photo suffit à recopier les confusions de P9. Pour D1, il manque quelque chose au rendu, surtout sur le film plastique (0 couple gardé sur 5, contre 14 sur 16 ailleurs).
+  - `A` est en partie une recopie : ce que le rendu rate peut passer dans la couleur. À vérifier avec une copie `A` au reflet unique.
+  - `D` change cinq choses à la fois, n'est qu'un tirage, et n'est pas une scène d'apprentissage : ni usure, ni imprimés, ni matières mesurées. **La boussole doit donc se lire sur nos vraies scènes d'apprentissage**, avec le même outil.
+  - Une cible de 1 est hors d'atteinte : une matière tirée au hasard n'a pas à imiter la vraie couple par couple. La bonne lecture est la part de tous les couples au-dessus de −1 : photo 0,25, `A` 0,25, `C` 0,19, `D` 0,14.
+  - Par rééchantillonnage des matières : `A` 0,75 à 1,00, `C` 0,35 à 0,94, `D` 0,04 à 0,70. Seul l'écart entre `A` et `D` est sûr.
+- **Première idée de boussole, remplacée par le point précédent** : la part des couples confondus par une copie faite de nos matières doit monter de 0,35 vers 1, sans confondre ce que la photo sépare. Elle ne demande aucun apprentissage. Elle se règle sur `moka_pot`, `minotaur` et `Shoe`, jamais sur `sneakers`.
 
 ### E260. Dans un vrai tissu, le relief s'efface-t-il quand la couleur s'éclaircit ?
 
