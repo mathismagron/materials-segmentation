@@ -6652,7 +6652,7 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 
 ### E272. Ce qui trahit encore une copie : le détail, angle par angle
 
-- **Outils** : `labo.jumeaux.reste` compare photo et copie, lampe par lampe, par matière et par angle du demi-vecteur (niveau, dispersion, détail d'un pixel à l'autre). `labo.jumeaux.grain` mesure le grain du calcul avec deux graines. Diagnostic sur des objets de réglage, 2027-01-02, 06:46 à 07:00 UTC.
+- **Outils** : `labo.jumeaux.reste` compare photo et copie, lampe par lampe, par matière et par angle du demi-vecteur (niveau, dispersion, détail d'un pixel à l'autre). `labo.jumeaux.grain` mesure le grain du calcul avec deux graines. Diagnostic sur des objets de réglage, 2027-01-02, vers 06:50 UTC.
 - **Ce qui est bien copié** : `rock`, la copie suit la photo à 4 % près, pixel par pixel et lampe par lampe, avec un accord de 0,91 sur le détail. Le traceur et la géométrie ne sont donc pas en cause sur une matière mate.
 - **Cause trouvée, dans le simulateur** : le plastique noir et le marbre d'usine montraient trois à quatre fois trop de détail (0,25 à 0,46 pour 0,10, et 0,30 pour 0,07), même sans tuile de relief. C'était le grain du calcul de la diffusion sous la surface. Sur une matière sombre, presque aucun rayon n'entrait, et les rares qui ressortaient pesaient trop.
 - **Correction** (`traceur.ENTREE`, `traceur.SOUS`) : les rayons entrent plus souvent, avec un poids corrigé, et ces seules matières reçoivent douze fois plus de rayons.
@@ -6670,7 +6670,7 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 
 ### E273. L'épreuve à l'aveugle, et ce qu'elle a montré
 
-- **Épreuve** (`labo.jumeaux.aveugle`, 2027-01-02, 07:25 UTC) : dix-huit couples photo et copie, même endroit, deux lampes, ordre tiré au hasard. Deux agents neufs, qui n'ont vu que les images, disent où est la photo. Six objets de réglage, aucun de Bonn.
+- **Épreuve** (`labo.jumeaux.aveugle`, 2027-01-02, avant 07:28 UTC) : dix-huit couples photo et copie, même endroit, deux lampes, ordre tiré au hasard. Deux agents neufs, qui n'ont vu que les images, disent où est la photo. Six objets de réglage, aucun de Bonn.
 
   | copie | bonnes réponses | ce qui la trahit |
   |---|---|---|
@@ -6695,7 +6695,7 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 ### E274. La preuve utile : l'ancien contre le nouveau simulateur
 
 - **Question** : tout ce qui a été corrigé (matières mesurées, matières voisines, bruit par couleur, grain sous la surface) aide-t-il un réseau à trier les vraies matières ?
-- **Protocole**, écrit le 2027-01-02 à 07:50 UTC, avant toute scène. 500 scènes de chaque loi, mêmes graines (73000 à 73249 pour les chaussures, 70000 à 70249 pour les objets), donc mêmes formes. `na` et `nb` : la loi d'avant, avec l'ancien grain (`GRAIN_ANCIEN=1`). `ma` et `mb` : `--mesuree --voisine`. D1 part du même réseau, `M1`, pas de `D1c` qui a déjà appris l'ancienne loi. Même graine, même nombre de pas, même recette.
+- **Protocole**, écrit le 2027-01-02 à 07:29 UTC, avant toute scène. 500 scènes de chaque loi, mêmes graines (73000 à 73249 pour les chaussures, 70000 à 70249 pour les objets), donc mêmes formes. `na` et `nb` : la loi d'avant, avec l'ancien grain (`GRAIN_ANCIEN=1`). `ma` et `mb` : `--mesuree --voisine`. D1 part du même réseau, `M1`, pas de `D1c` qui a déjà appris l'ancienne loi. Même graine, même nombre de pas, même recette.
 - **Juges** : douze chaussures neuves du banc (E268), puis `sneakers`, `moka_pot`, `plate`, `minotaur`, `buddha`, et trois objets d'OpenIllumination (04, 05, 13). Le réseau remplace D1c dans la chaîne G, rien d'autre ne change. `moka_pot` et `minotaur` ont réglé le simulateur : leur note est donnée à part, et ne compte pas dans la moyenne des vrais objets.
 - **Critère** : le nouveau gagne 0,02 sur le banc **et** 0,02 sur la moyenne des six vrais objets qui comptent. Ensuite seulement, la même chose avec une seconde graine. Entre −0,02 et 0,02 : aucun effet, et je le dis.
 - **Réserve** : le banc est fait par le même simulateur, aux vraies matières mesurées. S'il gagne seul, c'est que la loi se rapproche du banc, pas du réel.
@@ -6703,7 +6703,7 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 
 ### E275. Apprendre le regroupement entier : à quelles conditions retenter
 
-- **Demande du propriétaire, 2027-01-02 vers 07:50 UTC** : seulement si E274 montre que le nouveau simulateur aide sur le réel. Sinon, ne pas relancer la même idée, et dire ce qui bloque. Se méfier des conclusions tirées de `sneakers` seule.
+- **Demande du propriétaire, 2027-01-02 vers 07:33 UTC** : seulement si E274 montre que le nouveau simulateur aide sur le réel. Sinon, ne pas relancer la même idée, et dire ce qui bloque. Se méfier des conclusions tirées de `sneakers` seule.
 - **Pourquoi E149 a échoué**, d'après sa fiche :
   1. **Un raccourci.** Le juge triait par la couleur : 0,78 d'aire sur les couples ambigus dans les scènes, 0,64 sur le réel. Privé d'elle, il n'apprenait plus rien.
   2. **Le zéro de l'objet.** Sur `sneakers`, il remontait presque toutes les cotes à la fois. C'est exactement ce qu'il devait régler.
