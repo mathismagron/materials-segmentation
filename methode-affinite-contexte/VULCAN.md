@@ -12,23 +12,35 @@
 1. **Ne pas produire plus de scènes pour D1 ou pour la tête DINOv3.** Huit fois plus de scènes baissent l'erreur simulée de 15 à 29 %, et ne changent rien à nos objets (E242).
 2. **Nos pièces sont presque justes, tout se perd dans leur regroupement.** Si chaque pièce réunie prudemment prenait sa vraie matière, `sneakers` ferait 0,97.
 3. **Un grand modèle de vision et langage sait les regrouper.** Ajouté à nos avis avec un plafond, Opus fait passer `sneakers` de 0,707 à **0,838** des photos à la carte (E255). Mais c'est un modèle fermé, et les modèles ouverts tels quels restent loin : 0,66 à 0,78 sur douze chaussures, où notre chaîne seule fait 0,85. Opus fait 0,92 sur cinq autres, où elle fait 0,85 aussi.
-4. **La proposition : apprendre ce regroupement à un modèle ouvert, sur nos scènes simulées** (E256). @@A8_COURT@@
+4. **La proposition : apprendre ce regroupement à un modèle ouvert, sur nos scènes simulées** (E256). Prouvé en petit : avec 1 320 exemples et 88 minutes de carte, un modèle de 8 milliards de paramètres passe de 0,62 à 0,78 d'aire sur nos vrais objets, et de 0,20 à 0,88 d'ARI à lui seul. **Il n'améliore pas encore la chaîne**, et le prolonger avec plus d'exemples du même genre n'aide pas le réel.
 
 ### La proposition : un modèle ouvert qui apprend notre définition
 
 Le modèle voit l'objet entier avec ses pièces numérotées, puis une ligne par pièce : un gros plan, trois lampes, le relief. Il répond une lettre par pièce. Nos scènes simulées donnent la réponse exacte. Les pièces y sont recoloriées au hasard avec une courte palette commune : même matière en deux couleurs, deux matières de même couleur. La couleur ne dit donc plus rien.
 
-@@A8_TABLE@@
+**Ce qui est mesuré** (E256), Qwen3-VL-8B, aucun objet réel à l'apprentissage. Aire entre couples de pièces :
+
+| | sans apprentissage | 1 320 exemples, 88 min | 3 560 exemples, 3 h 39 |
+|---|---|---|---|
+| vrais objets (5) | 0,617 | **0,784** | 0,770 |
+| OpenIllumination (5) | 0,567 | **0,811** | 0,809 |
+| chaussures à matières mesurées ou de Blender (12) | 0,622 | 0,778 | **0,815** |
+| objets sans sens (7) | 0,576 | 0,828 | **0,838** |
+| `sneakers`, ARI du modèle seul | 0,000 | 0,851 | **0,887** |
+
+**Ce qui manque encore** : il coupe trop de matières, et notre chaîne seule trie mieux (0,85 sur les vrais objets, 0,91 sur les chaussures). Il faut donc un modèle plus fort, et pas seulement plus d'exemples.
 
 | Étape | Contenu | Calcul sur L40S | On continue si |
 |---|---|---|---|
-| 1 | Trois graines du pilote (`GRAINE=1,2,3`), et leur vote | 3 fois 1 h 40 | l'aire des couples gagne 0,05 sur le même modèle sans apprentissage, sur les vrais objets **et** sur les chaussures, pour les trois |
-| 2 | La même recette, 1 300 pas de plus, sur 400 scènes neuves de chaussures en plus (`w7`) | 1 fois 6 h, en trois tâches chaînées par `DEPART`, chacune avec une autre `GRAINE` | 0,02 d'aire de plus que l'étape 1 |
-| 3 | Un modèle plus grand, Qwen3-VL-32B ou Qwen3.8-27B, réparti sur deux à quatre cartes | 4 cartes, 6 h. **Le code d'aujourd'hui tient sur une seule carte : répartition à écrire** | 0,03 d'aire de plus que le 8B |
-| 4 | De bout en bout : chaîne G6 avec ce modèle, sur les vrais objets, OpenIllumination, les chaussures ouvertes et les huit objets sans sens | environ 30 fois 4 min | les vrais objets gagnent 0,02, `sneakers` compris, sans perdre 0,02 ailleurs |
+| 1 | Trois graines du pilote, 330 pas (`GRAINE=1,2,3`), et leur vote | 3 fois 1 h 30 | l'aire gagne 0,05 sur le même modèle sans apprentissage, sur les vrais objets **et** sur les chaussures, pour les trois |
+| 2 | Le même nombre d'exemples, avec un modèle plus grand : Qwen3-VL-32B ou Qwen3.8-27B, réparti sur deux à quatre cartes. **Le code d'aujourd'hui tient sur une seule carte : répartition à écrire** | 4 cartes, environ 6 h | 0,05 d'aire de plus que le 8B sur les vrais objets |
+| 3 | Des exemples plus proches de la question posée : deux ou trois vues par objet au lieu d'une, et plus de pièces d'une même matière coupées par la lumière | même calcul que l'étape retenue | il coupe moins : sur les vrais objets, au plus une fois et demie le vrai nombre de matières |
+| 4 | De bout en bout : chaîne G6 avec ce modèle (`VLM=appris`), sur les vrais objets, OpenIllumination, les chaussures ouvertes et les huit objets sans sens | environ 30 fois 4 min | les vrais objets gagnent 0,02 sur G5, `sneakers` compris, sans perdre 0,02 ailleurs |
 | 5 | La preuve : OLATverse et les trois objets fermés, une seule fois | 1 jour-GPU | c'est la note finale |
 
-Étapes 1 et 2 : moins d'une journée de GPU. **S'arrêter à la première étape manquée.**
+**À ne pas faire : prolonger le 8B avec plus d'exemples du même genre.** Essayé : les chaussures de synthèse gagnent, le réel non.
+
+Étapes 1 et 2 : environ une journée de GPU. **S'arrêter à la première étape manquée.**
 
 **Ce qui pourrait faire échouer le plan** : le modèle peut apprendre nos scènes et non nos matières. Le témoin de chaque étape est donc toujours un objet réel ou une chaussure à matières mesurées, jamais l'erreur simulée.
 

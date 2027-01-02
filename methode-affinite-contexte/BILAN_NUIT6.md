@@ -1,6 +1,6 @@
 # Bilan de la sixième phase : les chaussures, et n'importe quel appareil
 
-Du 2026-12-31 au 2027-01-01, branche `exp/E230-chaussures`, fiches E230 à E256 de [`TRACKER.md`](TRACKER.md). Suite de [`BILAN_NUIT5.md`](BILAN_NUIT5.md). Lisible sans avoir rien suivi.
+Du 2026-12-31 au 2027-01-02, branche `exp/E230-chaussures`, fiches E230 à E256 de [`TRACKER.md`](TRACKER.md). Suite de [`BILAN_NUIT5.md`](BILAN_NUIT5.md). Lisible sans avoir rien suivi.
 
 Les notes sont des ARI : 1 veut dire que la carte est celle de la vérité, 0 qu'elle ne vaut pas mieux que le hasard. Une matière est « pure » quand 80 % de sa surface tient dans un groupe, et que ce groupe est fait d'elle à 80 %.
 
@@ -9,7 +9,7 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de la vérité, 0 qu
 - **Le but n'est pas atteint** : aucune chaussure n'a zéro faute. **Mais la vraie chaussure a enfin bougé** : `sneakers` passe à **0,838**, puis 0,820 avec un second jeu de réponses. La chaîne figée y fait 0,745, et G5, dont cette version part, 0,707. De 6 matières pures sur 14 avec G5, on passe à 11, puis 9.
 - **Ce qui l'a fait bouger : un grand modèle de vision et langage, comme avis de plus.** Il voit l'objet entier, ses pièces numérotées, des gros plans sous trois lampes et le relief, et dit lesquelles sont de la même matière. Son avis s'ajoute au nôtre avec un plafond : là où nos mesures sont nettes, elles gardent le dernier mot.
 - **Il marche aussi sur des objets sans aucun sens** : huit formes aux matières posées au hasard passent de 0,95 à 0,97. Le plafond limite ses erreurs sans les effacer : là où couleurs et matières se croisent, il fait 0,55 seul, 0,80 avec plafond, et nos mesures seules 0,94. Une jarre de synthèse y perd aussi (0,33 à 0,04).
-- **Réserve forte : ce modèle est Opus, fermé.** Les trois meilleurs modèles ouverts qui tiennent sur une L40S n'y arrivent pas encore sur les chaussures. @@A8_BILAN@@
+- **Réserve forte : ce modèle est Opus, fermé.** Les trois meilleurs modèles ouverts qui tiennent sur une L40S n'y arrivent pas encore sur les chaussures. Un petit modèle ouvert, entraîné une heure et demie sur nos scènes simulées, comprend enfin la question : seul, il passe de 0,20 à 0,88 sur les vrais objets. Mais il n'améliore pas encore la chaîne. C'est le plan pour Vulcan.
 - **Sur des chaussures de synthèse jamais vues, la nouvelle version gagne, et c'est prouvé.** Douze chaussures scellées, sous deux appareils, lues une seule fois : **0,946**, contre 0,915 pour la chaîne figée et 0,823 pour t13. La pire fait 0,877, contre 0,605 et 0,387. 111 matières pures sur 134, contre 103 et 74.
 - **Sur de vraies photos, elle ne gagne pas.** Cinq vrais objets, lus deux fois de zéro avec le même résultat : 0,94 pour la chaîne figée, 0,91 pour G5, 0,87 pour G4. Sur `sneakers` : 0,75, 0,71 et 0,72. **Sur des photos prises comme MARTINE, je conseille donc de garder la chaîne figée.**
 - **Sur un autre appareil, elle gagne nettement, avec peu d'objets.** Cinq objets d'OpenIllumination : 0,72 contre 0,40. Le chapeau `obj_18` passe de −0,01 à 0,99, le hérisson de 0,02 à 0,97. Mais le champignon baisse de 0,92 à 0,66, et la baleine reste fausse.
@@ -101,6 +101,7 @@ Quatre notes de la chaîne figée sur les peluches et sept sur les chaussures de
 | Réseau qui lit en couleur et en gris (E249) | chaussures 0,864 contre 0,862, le gain ailleurs tient à un seul objet. Seconde graine non finie | critère manqué |
 | La chaîne professeur de la tête visuelle, sur de vrais objets (E254) | l'aire baisse de 0,905 à 0,888 sur MARTINE et Bonn | arrêtée |
 | Modèles de vision ouverts tels quels (E255) | 0,66 à 0,78 seuls sur douze chaussures, contre 0,85 pour notre chaîne | pas adoptés |
+| Apprendre le regroupement à un petit modèle ouvert (E256) | signal net (0,62 à 0,78 d'aire sur le réel), aucun gain une fois ajouté à nos avis. Le prolonger n'aide que la synthèse | à reprendre avec un modèle plus grand |
 | Une question par couple de pièces (E255) | 0,39 sur les chaussures | rejetée |
 | Estimateur public de rugosité et de métal (E250) | aide `sneakers`, abîme presque tout le reste | rejeté |
 | Métrique propre à chaque objet, votes, moyennes de réseaux, fusion des deux chaînes (E239, E248, E250, E251) | moins de 0,02, ou pire | rejetés |
@@ -116,7 +117,14 @@ Quatre notes de la chaîne figée sur les peluches et sept sur les chaussures de
 
 ## Où le temps est passé, et ce que cela a coûté
 
-@@COUT@@
+Une L40S louée pendant 32 h 55, environ 46 € HT, sous le plafond de 60 € et de 36 heures. Elle est supprimée, et il ne reste ni serveur, ni volume, ni adresse.
+
+| Temps | Travail |
+|---|---|
+| 31 décembre 16:30 au 1er janvier 9:00 | le juge, les réseaux à jetons de lampes, le seuil propre à chaque objet, la version G4 |
+| 9:00 à 16:00 | les lectures scellées, et la recherche de l'écart sur le réel (G5) |
+| 16:00 à 19:00 | vrais objets relus de zéro, l'élève qui échoue |
+| 19:00 à 1:20 | le modèle de vision, trois modèles ouverts, le petit modèle appris |
 
 ## Suite conseillée
 

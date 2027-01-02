@@ -58,6 +58,9 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - [x] S17. Pourquoi dix fois plus de scènes font-elles progresser `moka_pot` et pas `sneakers` (E086) ? Parce que nos métaux simulés ressemblent à de vrais métaux et nos tissus simulés pas à de vrais tissus : P1 perd 0,28 de l'un à l'autre (E099).
 - [ ] S21. Pourquoi une matière répartie sur des pièces séparées perd-elle les deux tiers de sa log-cote (E109), et comment l'apprendre ?
 - [ ] S22. Peut-on garder ce que DuMaS apporte sans que la tête réunisse le marbre et la patine (E108) ?
+- [x] S23. Un grand modèle de vision et langage sait-il regrouper nos pièces (E255) ? Oui pour un modèle fort et fermé, avec un avis plafonné. Non pour les modèles ouverts tels quels.
+- [ ] S24. Un modèle ouvert qui apprend notre définition sur des scènes simulées peut-il le remplacer (E256) ? Signal net, pas encore utile. Plus d'exemples du même genre ne suffit pas.
+- [ ] S25. Pour le groupe et les encadrants : un modèle fermé, à qui l'on montre les photos, est-il acceptable dans la méthode (prolonge Q13) ?
 
 ## Décisions
 
@@ -110,6 +113,9 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 | 2026-12-31 | Les bords sont repris par t13, M1 et les seules têtes au pixel | E207 |
 | 2026-12-31 | **Version conseillée : `chaine_p9zq`**, deux graines de la tête longue et les trois réparations. Remplace la chaîne figée d'E140 | E192, lecture unique de `dev3` |
 | 2026-12-31 | Avant tout apprentissage, mesurer ce que la meilleure tête fait déjà du lot. Au-dessus de 0,90 d'aire, ne pas lancer | E202, E209, E216 |
+| 2027-01-01 | Version conseillée selon les photos : `chaine_p9zq` façon MARTINE, `chaine_G5` pour des lampes tout autour, `chaine_G6o` pour une vraie chaussure si ses photos peuvent sortir | E247, E251, E255. Aucune ne gagne partout |
+| 2027-01-01 | L'avis d'un modèle de vision et langage est plafonné, il ne décide jamais seul | Demande du propriétaire : la méthode doit marcher sur un objet sans sens. Mesuré sur `s03_croisement` et `s14_polaroid` (E255) |
+| 2027-01-01 | Les huit scènes paramétriques du banc entrent dans le jugement de toute version | Rien à y reconnaître : un avis qui récite y échoue |
 
 ## Expériences
 
@@ -6069,20 +6075,23 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Témoin** : le même modèle, la même question, sans apprentissage.
 - **Rien de réel, aucun objet de développement ni de juge à l'apprentissage.**
 - **Critère, écrit le 2027-01-01 à 21:12 UTC, avant le premier pas** : (1) signal : aire des couples de pièces plus haute que celle du témoin de 0,05 au moins, à la fois sur les vrais objets et sur les chaussures. (2) utile : ajouté à nos avis avec le poids 2, il fait gagner 0,02 aux vrais objets sur G5 sans perdre plus de 0,02 sur les chaussures ni sur OpenIllumination. Le premier seul suffit à le proposer pour Vulcan, avec un modèle plus grand.
-- **Résultat, 330 pas, 1 320 exemples, 88 minutes d'une L40S.** Aire des couples de pièces, et note du modèle seul, trois jeux de planches, seize réponses chacun :
+- **Résultat, 330 pas, 1 320 exemples, 88 minutes d'une L40S.** Trois jeux de planches, seize réponses chacun. Témoin : le même modèle sans apprentissage. « Prolongé » : 560 pas de plus, 2 240 autres exemples, 2 h 11.
 
-| | aire, sans apprentissage | aire, après | seul, sans | seul, après |
-|---|---|---|---|---|
-| vrais objets (5) | 0,608 | **0,813** | 0,200 | **0,897** |
-| dont `sneakers` | 0,574 | 0,690 | 0,000 | **0,856** |
-| OpenIllumination (5) | 0,585 | **0,786** | 0,200 | 0,588 |
-| chaussures (12) | 0,611 | **0,762** | 0,322 | 0,741 |
-| objets sans sens (7) | 0,526 | **0,853** | 0,075 | 0,450 |
+| | aire, témoin | aire, 330 pas | aire, prolongé | ARI seul, témoin | ARI seul, 330 pas | ARI seul, prolongé |
+|---|---|---|---|---|---|---|
+| vrais objets (5) | 0,617 | **0,784** | 0,770 | 0,200 | **0,882** | 0,736 |
+| dont `sneakers` | 0,535 | 0,678 | 0,638 | 0,000 | 0,851 | **0,887** |
+| OpenIllumination (5) | 0,567 | **0,811** | 0,809 | 0,200 | 0,664 | 0,521 |
+| chaussures (12) | 0,622 | 0,778 | **0,815** | 0,286 | 0,727 | 0,747 |
+| objets sans sens (7) | 0,576 | 0,828 | **0,838** | 0,150 | 0,389 | 0,315 |
 
-- **Critère 1, signal : rempli largement** (+0,205 et +0,151, il fallait 0,05). Aucun objet réel n'a servi. Le témoin, lui, réunit tout. Seul sur `sneakers`, ce modèle de 8 milliards fait mieux que les trois grands modèles ouverts tels quels (0,532 à 0,700), et moins bien qu'Opus (0,92). Ailleurs, Qwen4 reste devant lui (chaussures 0,761 à 0,778, OpenIllumination 0,855), avec trois réponses par objet contre quarante-huit ici.
-- **Critère 2, utile : manqué.** Ajouté à nos avis avec le poids 2, les vrais objets font 0,912 contre 0,908, et les chaussures perdent 0,09. Il coupe trop : 11 à 16 matières là où il y en a 4 à 9.
-- **Suite, écrite à 22:55 UTC avant de la lancer** : la même recette prolongée de 560 pas depuis ce point, autre graine d'exemples. Question : manque-t-il seulement des exemples ? Oui si l'aire des chaussures gagne encore 0,03 sans que les vrais objets passent sous 0,80.
-- **Vote du petit modèle appris et de Qwen4, regardé après coup, donc sans valeur de preuve.** Seuls, ils font 0,940 sur les cinq vrais objets (G5 0,908), dont `sneakers` 0,850, et 0,806 sur OpenIllumination. Mais 0,760 sur les chaussures et 0,450 sur les objets sans sens. Ajoutés à nos avis : `sneakers` 0,837, vrais objets 0,920, chaussures 0,789. Tout est ouvert et local, mais la perte sur les chaussures de synthèse interdit de l'adopter.
+  *Une première note, prise à 22:51 UTC avant la fin des réponses, donnait 0,813 et 0,762 au lieu de 0,784 et 0,778. Celle-ci la remplace. Le témoin n'a que 75 réponses sur 87.*
+- **Critère 1, signal : rempli largement** (+0,167 et +0,156, il fallait 0,05). Aucun objet réel n'a servi. Le témoin réunit tout. Seul sur `sneakers`, ce modèle de 8 milliards fait 0,851, mieux que les trois grands modèles ouverts tels quels (0,532 à 0,700), et moins bien qu'Opus (0,92). Ailleurs, Qwen4 reste devant lui (chaussures 0,761 à 0,778, OpenIllumination 0,855).
+- **Critère 2, utile : manqué.** Ajouté à nos avis avec le poids 2, les vrais objets restent à 0,908, et les chaussures perdent 0,09. Il coupe trop : 6 matières pour 2 sur la cafetière, 21 pour 13 sur `sneakers`.
+- **Prolonger, critère écrit à 22:55 UTC : manqué.** Il fallait 0,03 d'aire de plus sur les chaussures (obtenu : 0,037) sans que les vrais objets passent sous 0,80 (ils font 0,770, et 0,784 avant). **Plus d'exemples du même genre améliore nos chaussures de synthèse, pas les vrais objets.** C'est le même mur qu'E242. Le premier palier, lui, vient de ce que le modèle a compris la question.
+- **De bout en bout avec le modèle appris, tout en local** (`VLM=appris`, 330 pas, poids 2, seul `sneakers` lu, pour essayer la commande) : **0,745** et 8 matières pures sur 14, contre 0,707 et 6 pour G5. Un seul objet : un essai de la chaîne, pas un résultat.
+- **Commandes de `VULCAN.md`** : planches, réponses et juge essayés tels quels sur la L40S, mêmes notes que mon outil. Jamais sous Slurm.
+- **Votes regardés après coup, sans valeur de preuve.** Le modèle prolongé et Qwen4, ajoutés à nos avis avec le poids 2 : `sneakers` 0,879, vrais objets 0,926 (G5 0,908), OpenIllumination 0,731 (0,663), mais chaussures 0,799 (0,846) et objets sans sens 0,806 (0,888). Tout est ouvert et local, et la perte sur la synthèse interdit de l'adopter.
 
 ## Pièges relevés
 
@@ -6220,7 +6229,25 @@ Machine créée le 2026-12-27 à 18:46 UTC après 5 h 40 d'attente, supprimée l
 
 Machine créée le 2026-12-28 à 17:49 UTC, supprimée le 2026-12-31 à 17:07, vérifié par l'API. Les identifiants temporaires expirent seuls à 20:00 UTC. La copie des vérités privées a disparu avec elle.
 
+| Mission du 2026-12-31 au 2027-01-02 | Usage | Dépense | Plafond |
+|---|---|---|---|
+| une L40S louée | E230 à E256, 32 h 55 | environ 46 € HT, au tarif de 1,40 € l'heure | 60 € HT et 36 h |
+
+Machine supprimée le 2027-01-02 à 01:23 UTC, et vérifié : aucun serveur, aucun volume, aucune adresse. Quatre-vingt-dix-sept agents, puis trente-six pour la seconde graine, ont répondu aux planches d'E255.
+
 ## Prochaines étapes
+
+### Écrites le 2027-01-02
+
+À la fin de la sixième phase. Elles passent avant les autres. Détail et points d'arrêt dans `VULCAN.md`.
+
+- [ ] 1. **OLATverse**, dès que l'accès arrive : vingt-deux vraies chaussures, seule preuve possible du gain de `sneakers`. Vérifier d'abord que sa licence permet de montrer les photos à un modèle fermé. Sinon, le modèle local seulement.
+- [ ] 2. **Un modèle ouvert plus grand qui apprend notre définition** (E256), étapes 1 et 2 de `VULCAN.md`. Ne pas prolonger le petit.
+- [ ] 3. **Le métal poli et brossé** : nos mesures le coupent, et le plafond leur laisse le dernier mot. Chercher une preuve physique qu'une finition seule change, pour que le modèle puisse trancher là.
+- [ ] 4. **Annoter `obj_06`, `obj_08` et `obj_20`**, jamais lus par un réseau.
+- [ ] 5. Relire `s10_sneaker`, `minotaur` et `buddha` avec le modèle de vision, local pour ces deux derniers.
+
+### Écrites le 2026-12-31
 
 Écrites le 2026-12-31, à la fin de la cinquième phase. Elles passent avant celles du 2026-12-28, gardées dessous. Détail, durées et points d'arrêt dans `VULCAN.md`.
 
@@ -6337,3 +6364,4 @@ Mission GPU du 2026-12-24, lus en résumé ou en extraits, sauf mention :
 - **2026-12-28** (branche `exp/E095-comprendre-le-reel`) : troisième nuit, fiches E095 à E110, résumé dans `BILAN_NUIT3.md`. Trois cycles. Échelle des photos de Bonn corrigée, cause des échecs démontrée pour `minotaur` (socle repeint) et pour les tissus (vrais tissus mesurés), avis visuel sur DINOv3 gelé ajouté au réseau, réseaux propres M1 et G1. `minotaur` à 0,90 en carte 3D, moyenne des quatre objets 0,80 contre 0,60 pour t13.
   Preuve finale manquée sur `sneakers` : 0,33 pour 0,45, t13 à 0,41. Arrêt décidé par l'agent après 19 h 30 sur 24 et 18,9 € sur 40, sans que le temps ni le budget soient épuisés : l'objectif 3 reste ouvert. Trois critiques par des Opus neufs, suivies. 18,9 € HT, machine supprimée. Poids et recettes dans `nuit3-e095/` du dépôt de données. Reste : les prochaines étapes ci-dessus, et la fusion, non faite.
 - **2026-12-30 et 2026-12-31** (branche `exp/E111-vers-sneakers`) : cinquième phase, fiches E155 à E226, résumé dans `BILAN_NUIT5.md`, passation dans `RELAIS.md`. Tête longue greffée sur DINOv3 (P9, P9b), trois réparations sans apprentissage (E198, E201, E207), liste de toutes les fautes avec leur cause (E197), note attendue (E210). Chaîne `chaine_p9zq` figée le 31 à 11:57 UTC, `dev3` lu une fois (0,942, t13 0,926), preuves d'un autre appareil lues une fois (échec sur `obj_18`), puis sa cause trouvée : lampes derrière l'objet et zéro des têtes (E225). `sneakers` en d2 lue (0,779). Chaîne rejouée de bout en bout sur dix-sept objets de développement : la lanterne et `moka_pot` ne se reproduisent pas, les notes rejouées font foi (E226). Une quinzaine d'essais rejetés le dernier jour, dont trois apprentissages. 100 € HT pour toute la mission. Reste : les prochaines étapes ci-dessus, d'abord un autre appareil, sur `exp/E230-autres-appareils`. Branche non fusionnée.
+- **2026-12-31 au 2027-01-02** (branche `exp/E230-chaussures`) : E230 à E256. Versions G4 et G5, un réseau physique qui lit les lampes une à une, un seuil propre à chaque objet. Douze chaussures de synthèse scellées ouvertes une fois : 0,946 contre 0,915. Puis un grand modèle de vision et langage comme avis plafonné : `sneakers` 0,838 et 0,820 contre 0,745. Modèles ouverts comparés, un petit entraîné sur nos scènes. Lecteur d'OLATverse prêt. Bilan dans `BILAN_NUIT6.md`. **Reste** : une preuve sur une autre vraie chaussure, et un modèle ouvert qui remplace le fermé. Machine supprimée.
