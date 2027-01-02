@@ -6373,3 +6373,37 @@ Mission GPU du 2026-12-24, lus en résumé ou en extraits, sauf mention :
   Preuve finale manquée sur `sneakers` : 0,33 pour 0,45, t13 à 0,41. Arrêt décidé par l'agent après 19 h 30 sur 24 et 18,9 € sur 40, sans que le temps ni le budget soient épuisés : l'objectif 3 reste ouvert. Trois critiques par des Opus neufs, suivies. 18,9 € HT, machine supprimée. Poids et recettes dans `nuit3-e095/` du dépôt de données. Reste : les prochaines étapes ci-dessus, et la fusion, non faite.
 - **2026-12-30 et 2026-12-31** (branche `exp/E111-vers-sneakers`) : cinquième phase, fiches E155 à E226, résumé dans `BILAN_NUIT5.md`, passation dans `RELAIS.md`. Tête longue greffée sur DINOv3 (P9, P9b), trois réparations sans apprentissage (E198, E201, E207), liste de toutes les fautes avec leur cause (E197), note attendue (E210). Chaîne `chaine_p9zq` figée le 31 à 11:57 UTC, `dev3` lu une fois (0,942, t13 0,926), preuves d'un autre appareil lues une fois (échec sur `obj_18`), puis sa cause trouvée : lampes derrière l'objet et zéro des têtes (E225). `sneakers` en d2 lue (0,779). Chaîne rejouée de bout en bout sur dix-sept objets de développement : la lanterne et `moka_pot` ne se reproduisent pas, les notes rejouées font foi (E226). Une quinzaine d'essais rejetés le dernier jour, dont trois apprentissages. 100 € HT pour toute la mission. Reste : les prochaines étapes ci-dessus, d'abord un autre appareil, sur `exp/E230-autres-appareils`. Branche non fusionnée.
 - **2026-12-31 au 2027-01-02** (branche `exp/E230-chaussures`) : E230 à E256. Versions G4 et G5, un réseau physique qui lit les lampes une à une, un seuil propre à chaque objet. Douze chaussures de synthèse scellées ouvertes une fois : 0,946 contre 0,915. Puis un grand modèle de vision et langage comme avis plafonné : `sneakers` 0,838 et 0,820 contre 0,745. Modèles ouverts comparés, un petit entraîné sur nos scènes. Lecteur d'OLATverse prêt. Bilan dans `BILAN_NUIT6.md`. **Reste** : une preuve sur une autre vraie chaussure, et un modèle ouvert qui remplace le fermé. Machine supprimée.
+
+## Septième phase : des photos de synthèse que nos réseaux ne distinguent plus des vraies (2027-01-02)
+
+Branche `exp/E258-simulateur-reel`, partie de `exp/E230-chaussures`. But : fermer l'écart entre nos photos fabriquées et les vraies, et prouver que cela sert à séparer les vraies matières.
+
+**Qui règle, qui juge.** Écrit le 2027-01-02 à 03:20 UTC, avant tout rendu. Un objet qui règle le simulateur ne prouve plus rien pour lui.
+
+| Rôle | Objets |
+|---|---|
+| Réglage du rendu et des matières | les deux sphères de calibration, `rock`, `moka_pot`, `straw_hat`, `minotaur`, `Shoe`, et les douze objets d'OpenIllumination qui ne sont ni juges ni fermés (01, 02, 03, 07, 09, 10, 11, 12, 14, 15, 17, 19) |
+| Contrôle, jamais utilisés pour régler | `sneakers`, `buddha`, `plate`, `Moulage`, `lego`, `obj_04`, `obj_05`, `obj_13` |
+| Lecture chiffrée seulement, vérité privée | `obj_16`, `obj_18` |
+| Jamais ouverts | `obj_06`, `obj_08`, `obj_20`, `verdict2-affinite`, S30 |
+
+La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'est un relevé, pas un réglage). Ce qui est interdit, c'est de changer une loi du simulateur parce qu'un objet de contrôle s'en trouve mieux. Aucune copie d'un objet annoté ou juge n'entre dans un apprentissage.
+
+### E258. Des jumeaux de vrais objets, et le test qui tranche : rendu ou contenu ?
+
+- **Question** : nos réseaux rapprochent trop les vraies matières. Est-ce que nos rendus sont trop beaux, ou nos scènes trop faciles ?
+- **Principe** (`labo/jumeaux/`) : chaque vraie photo est refaite avec sa caméra, ses lampes et son maillage, puis lue par la chaîne exactement comme la photo (variable `JUMEAU` : mêmes masques, même calibration, seules les images changent). Une échelle de copies, de la plus fidèle à la plus inventée :
+
+  | Copie | Couleur de chaque point | Relief fin | Reflet |
+  |---|---|---|---|
+  | `A`, le relevé | lue sur la photo | lu sur la photo | réglé par matière |
+  | `B`, sans relief | lue sur la photo | celui du maillage seul | réglé par matière |
+  | `C`, sans motif | une par matière | lu sur la photo | réglé par matière |
+  | `D`, notre usine | une par matière | une tuile de notre banque | une matière de nos lois |
+
+  Le réglage du reflet lit les lampes paires et quelques poses. Les lampes impaires le jugent.
+- **Ce qu'on lit** : pour chaque couple de matières de la vérité, la cote moyenne (« même matière » au-dessus de zéro) donnée par P9 et par D1, sur la photo puis sur chaque copie, entre pixels d'une même vue et entre vues.
+- **Critère, écrit avant tout rendu.** On prend les couples que la photo confond : cote au-dessus de −1. Un couple est « confondu aussi » par la copie si sa cote y est au-dessus de −1, ou à moins de 1 de celle de la photo.
+  1. Sur la copie `A`, au moins 70 % de ces couples sont confondus aussi : le rendu est hors de cause, le contenu de nos scènes est à changer. Au plus 30 % : il manque quelque chose au rendu. Entre les deux : les deux, et l'on tranche couple par couple.
+  2. Même compte sur `B`, `C` et `D`. La première copie où la part chute nomme le coupable : le relief, le motif de couleur, ou nos matières.
+  3. Garde-fou : la copie `A` ne compte que si son erreur médiane sur les lampes de jugement est sous 15 % pour les non-métaux. Sinon la copie est trop mauvaise pour conclure.
