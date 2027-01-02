@@ -38,7 +38,8 @@ def principal():
     jeu, objet, tier, poses = sys.argv[4].split(":")
     o = Objet(jeu, objet, tier, 0.3)
     u = lambda z: F.avg_pool2d(z[:, None], 9, 1, 4)[:, 0]
-    for k in map(int, poses.split(",")):
+    # toutes les poses que la copie possède : les mesures d'une référence lisent aussi ses vues voisines
+    for k in sorted(int(f.stem[5:]) for f in (copies / nom / objet).glob("pose_*.npz")) if poses == "*" else map(int, poses.split(",")):
         v = o.vue(k)
         c = v["cadre"]
         h, w = c[1] - c[0], c[3] - c[2]

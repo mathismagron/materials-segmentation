@@ -6776,4 +6776,21 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
   Le bruit est trop petit pour expliquer `minotaur`, et aucun décalage d'image n'aide. Certaines lampes y sont fausses de 0,1 à 0,7. Le résidu que lit D1 vaut 0,73 sur cette photo et 0,37 sur sa copie. Nos scènes d'apprentissage vont de 0,26 à 0,67 (10e et 90e centiles de trente scènes) : `minotaur` est au bord de ce que D1 a connu.
 - **Essai causal** (`labo.jumeaux.hybrides`, `relire_d1`) : la vraie photo dont on retire une seule composante de l'écart, puis la copie à qui on en rend une seule. D1 relit chaque version, l'avis de P9 restant celui de la photo. Objets : `minotaur` et `Shoe`.
 - **Règle de lecture, écrite à 08:18 UTC avant de lancer** : une composante est la cause si la retirer comble au moins la moitié de l'écart de perte entre la photo et la copie. La version `gains` corrige les lampes sans aucune copie ni vérité. Si elle aide, elle est utilisable par la méthode, et se jugera alors sur d'autres objets, avec son propre critère.
+- **Lecture de la greffe, `minotaur`, 2027-01-02 à 08:24 UTC, trois vues.** Perte de D1 : 0,458 sur la photo, 0,137 sur la copie.
+
+  | Mesures échangées | part de l'écart comblée, copie vers photo | part recréée, photo vers copie |
+  |---|---|---|
+  | **toutes celles du reflet ensemble** | **0,84** | **0,82** |
+  | profil du reflet, toutes vues | 0,49 | 0,12 |
+  | profils centrés | 0,22 | 0,11 |
+  | teinte du reflet | 0,13 | 0,15 |
+  | jetons de lampes | 0,12 | 0,08 |
+  | relief et texture | 0,04 | 0,07 |
+  | couleur de base | −0,01 | 0,01 |
+  | tout, sur le seul `marbre` | 0,81 | |
+  | tout, sur la seule `couche_verte` | 0,71 | |
+  | tout, sur le seul `bronze` | 0,00 | |
+
+  Aucun groupe seul ne passe la règle. Les mesures de reflet prises ensemble la passent largement. Le relief, la texture et la couleur sont hors de cause. D1 se trompe donc sur le reflet de deux matières presque mates, et le bronze n'y est pour rien.
+- `Shoe` et le témoin `moka_pot` restent à lire. Le premier essai des photos hybrides est tombé en panne (vues voisines absentes), relancé à 08:24 UTC.
 
