@@ -155,6 +155,7 @@ class Objet:
             for a in ("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "halo_n", "rebond", *T.VARIE):
                 tab[i, T.SUR[a]] = float(m.get(a, {"sheen_r": 0.4, "vernis_r": 0.06}.get(a, 0.0)))
             tab[i, T.SUR["fond"]], tab[i, T.SUR["ampA"]] = float(m["metal"]), float(m.get("ampA", 1.0))
+            tab[i, T.SUR["lambert"]] = float(m.get("lambert", 0.0))  # vraie matière mesurée : un mat pour le traceur, corrigé ensuite
             if "sss_mm" in m:
                 tab[i, T.SUR["sss"]] = float(m["sss_mm"])
         sc.varie = any(m.get("phase") for m in mats)

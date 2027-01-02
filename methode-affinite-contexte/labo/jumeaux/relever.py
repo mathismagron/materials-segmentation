@@ -26,7 +26,8 @@ FLOU, BRUIT = 0.45, ((5e-9, 3e-10, 1.3e-9), (4e-5, 1.2e-5, 1.85e-5))  # variance
 VERSIONS = {"A": ("photo", "photo", "regle"), "B": ("photo", "maille", "regle"), "C": ("uni", "photo", "regle"), "D": ("uni", "usine", "usine"), "E": ("photo", "photo", "usine"), "F": ("uni", "usine", "regle"),
             "I": ("photo", "usine", "usine"),
             "G": ("uni", "mesuree", "mesuree"), "H": ("photo", "mesuree", "mesuree"), "J": ("clarte", "photo", "regle"), "K": ("teinte", "photo", "regle"), "L": ("lisse", "photo", "regle"), "M": ("fin", "photo", "regle"), "N": ("uni", "mesuree", "regle"), "P": ("photo", "photo", "unique"), "Q": ("uni", "photo", "usine"), "R": ("uni", "photo", "mesuree"),
-            "S": ("uni", "voisine", "voisine")}  # G : la copie D, avec la loi du relief mesurée sur de vraies matières (E260)
+            "S": ("uni", "voisine", "voisine"),
+            "T": ("uni", "btf", "btf")}  # T : nos lois, où toute étoffe, tout cuir, toute pierre, tout bois et tout papier est une vraie matière mesurée (`mesurees.py`), comme dans nos lots d'apprentissage  # G : la copie D, avec la loi du relief mesurée sur de vraies matières (E260)
 # Matière annoncée par l'annotation -> sorte de nos lois (`labo.sim2.matieres.SORTES`), premier mot trouvé
 SORTES = (("aluminium", "metal:aluminium"), ("laiton", "metal:laiton"), ("bronze", "metal:bronze"), ("dorure", "metal:or"), ("couche_verte", "pierre_brute"), ("marbre", "pierre_polie"), ("peinture", "laque"), ("bois_laque", "bois_verni"),
           ("bois", "bois_brut"), ("ceramique", "email"), ("plastique_noir", "plastique_satine"), ("film", "plastique_satine"), ("plastique", "plastique_satine"), ("mousse", "mousse"), ("caoutchouc", "caoutchouc"), ("daim", "daim"),
@@ -301,7 +302,7 @@ def d_usine(o, pas, graine, mesuree=False, voisine=False):
                 break
         L.append(m)
     F = [{"metal": bool(m["metal"]), "r1": m["r"], "r2": min(1.0, m["r"] * m["ratio2"]), "w2": m["w2"], "f0": np.array(m["f0"]), "sigma": min(1.0, m["sigma"]), "sheen": m["sheen"], "sheen_r": m["sheen_r"], "vernis": m["vernis"],
-          "vernis_r": m["vernis_r"], "sss_mm": m["sss_mm"], "sorte": m["nom"]} for m in L]
+          "vernis_r": m["vernis_r"], "sss_mm": m["sss_mm"], "sorte": m["nom"], "classe": m["sorte"]} for m in L]
     if mesuree or voisine:
         from labo.sim2 import traceur as T
         from labo.sim2.contenu import rapprocher
@@ -318,6 +319,40 @@ def d_usine(o, pas, graine, mesuree=False, voisine=False):
             if x := c.get("reflet_mesure"):
                 f.update({"r1": x["r"], "r2": min(1.0, x["r"] * x["ratio2"]), "w2": x["w2"], "f0": np.full(3, x["f0"]), "sigma": x["sigma"], "sheen": x["sheen"], "sheen_r": x["sheen_r"]})
     return F, [m["A"] for m in L]
+
+
+def poser_mesurees(o, F, graine, uv):
+    """Remplace par de vraies matières mesurées ce que nos lois mesurent (`v4+vrais`). Rend la fonction qui corrige la lumière tracée, pixel par pixel."""
+    import random
+
+    from labo.sim2 import mesurees as B
+
+    alea, table = random.Random(f"jumeau btf {graine}"), B.fiches(B.dossier())
+    dispo, mats = B.disponibles(table, False), []
+    familles = {"tissu": "tissu", "satin": "tissu", "tissu_duveteux": "tissu", "daim": "tissu", "cuir_lisse": "cuir", "cuir_graine": "cuir", "pierre_brute": "pierre", "pierre_polie": "pierre", "bois_brut": "bois", "bois_verni": "bois", "papier": "papier"}
+    veut = {}
+    for i, f in enumerate(F):
+        if f.get("classe") in familles and familles[f["classe"]] in dispo:
+            veut.setdefault(familles[f["classe"]], []).append(i)
+    nom = {}
+    for fam, L in veut.items():
+        for i, x in zip(L, B.sans_jumeaux(alea, dispo[fam], len(L), table)):
+            nom[i] = x
+    for i, f in enumerate(F):
+        if i in nom:
+            f["lambert"] = 1.0
+            mats.append({"mesuree": nom[i], "gain": (1 / np.maximum(np.array(table[nom[i]]["albedo"]), 1e-3)).tolist(), "rho0": [1.0] * 3})
+        else:
+            mats.append({})
+
+    def corriger(k, pix, graine_):
+        R, C, foc, cen, Lp, La = o.camera(k)
+        garde, o.scene.desc = o.scene.desc, {**o.scene.desc, "mats": mats}
+        r = B.facteur(o.scene, t(R)[None], t(C)[None], foc[0], cen, t(Lp)[None], pix, torch.zeros(len(pix), dtype=torch.long, device=DEV), flou=FLOU, graine=graine_)
+        o.scene.desc = garde
+        return r
+
+    return corriger, [[o.noms[i], n] for i, n in nom.items()]
 
 
 def capteur(o, rad, k, graine, bruit=BRUIT):
@@ -386,18 +421,21 @@ def principal():
             bilan["juge"][f"{nom}{k}"] = e = erreur(o, v, relever(o, v, pairs, relief=relief), impairs)
             print("  pose", k, nom, "lampes de jugement :", e, flush=True)
     d = {n: a.sortie / n / a.objet for n in a.versions.split(",")}
-    usine = {}
+    usine, correction = {}, {}
     for n in d:  # « D2 » : la version D, second tirage
         couleur, relief, reflet = VERSIONS[n[0]]
-        F, tuiles = d_usine(o, float(torch.median((V[0]["P"] - t(o.camera(regl[0])[1])).norm(dim=1))) / o.camera(regl[0])[2][0], int(n[1:] or 0), "mesuree" in (relief, reflet), "voisine" in (relief, reflet)) if {relief, reflet} & {"usine", "mesuree", "voisine"} else (None, None)
+        F, tuiles = d_usine(o, float(torch.median((V[0]["P"] - t(o.camera(regl[0])[1])).norm(dim=1))) / o.camera(regl[0])[2][0], int(n[1:] or 0), "mesuree" in (relief, reflet), "voisine" in (relief, reflet)) if {relief, reflet} & {"usine", "mesuree", "voisine", "btf"} else (None, None)
         if reflet == "unique":  # témoin : le même reflet partout. Si la copie garde les confusions, la couleur et le relief lus les expliquent à eux seuls
             j = int(np.argmax([(V[0]["mat"] == i).sum().item() for i in range(o.K)]))
             ici = [mats[j]] * o.K
         elif reflet == "regle" and relief == "mesuree":  # le reflet réglé, mais le relief et son effacement par la loi mesurée
             ici = [{**m, **{k: f[k] for k in ("ampA", "rebond") if k in f}} for m, f in zip(mats, F)]
         else:
-            ici = F if reflet in ("usine", "mesuree", "voisine") else mats
-        usine[n] = (ici, tuiles if relief in ("usine", "mesuree", "voisine") else None)
+            ici = F if reflet in ("usine", "mesuree", "voisine", "btf") else mats
+        usine[n] = (ici, tuiles if relief in ("usine", "mesuree", "voisine", "btf") else None)
+        if reflet == "btf":
+            correction[n], bilan[f"mesurees_{n}"] = poser_mesurees(o, F, int(n[1:] or 0), None)
+            usine[n] = (F, [None if f.get("lambert") else x for f, x in zip(F, tuiles)])
         if tuiles:
             bilan[f"usine_{n}"] = [[o.noms[i], F[i]["sorte"], tuiles[i], round(float(F[i]["r1"]), 3)] for i in range(o.K)]
     uv = o.coordonnees()
@@ -422,12 +460,17 @@ def principal():
                 r["rho"], r["f0"] = uni, uni_f0
             elif couleur != "photo":
                 r["rho"], r["f0"] = melanger(o, v, uni, base["rho"], couleur), uni_f0 if couleur == "teinte" else base["f0"]
-            if relief in ("usine", "mesuree", "voisine"):
+            if relief in ("usine", "mesuree", "voisine", "btf"):
                 r["n"], r["motif"] = torch.zeros_like(base["n"]), True
-            if reflet in ("usine", "mesuree", "voisine"):
+            if reflet in ("usine", "mesuree", "voisine", "btf"):
                 r["f0"] = torch.zeros_like(base["f0"])
             o.poser(usine[n][0], faces, usine[n][1], uv)
-            I = torch.cat([capteur(o, o.tracer(k, v["pix"][z:z + 400_000], a.spp, 1000 + k, {x: y[z:z + 400_000] if torch.is_tensor(y) else y for x, y in r.items()}, flou=FLOU), k, 7 * k + z) for z in range(0, len(v["pix"]), 400_000)])
+            I = []
+            for z in range(0, len(v["pix"]), 400_000):
+                px = v["pix"][z:z + 400_000]
+                rad = o.tracer(k, px, a.spp, 1000 + k, {x: y[z:z + 400_000] if torch.is_tensor(y) else y for x, y in r.items()}, flou=FLOU)
+                I.append(capteur(o, rad * correction[n](k, px, k) if n in correction else rad, k, 7 * k + z))
+            I = torch.cat(I)
             c = v["cadre"]
             toile = torch.zeros(o.L, c[1] - c[0], c[3] - c[2], 3, device=DEV, dtype=torch.float16)
             toile[:, torch.as_tensor(v["y"] - c[0], device=DEV), torch.as_tensor(v["x"] - c[2], device=DEV)] = I.transpose(0, 1).half()
