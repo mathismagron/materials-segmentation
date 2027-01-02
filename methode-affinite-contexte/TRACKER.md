@@ -6701,3 +6701,27 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 - **Réserve** : le banc est fait par le même simulateur, aux vraies matières mesurées. S'il gagne seul, c'est que la loi se rapproche du banc, pas du réel.
 - **E269 dans la foulée** : le meilleur des deux, appris sur la somme (`--somme 3.5`), mêmes juges, même critère.
 
+### E275. Apprendre le regroupement entier : à quelles conditions retenter
+
+- **Demande du propriétaire, 2027-01-02 vers 07:50 UTC** : seulement si E274 montre que le nouveau simulateur aide sur le réel. Sinon, ne pas relancer la même idée, et dire ce qui bloque. Se méfier des conclusions tirées de `sneakers` seule.
+- **Pourquoi E149 a échoué**, d'après sa fiche :
+  1. **Un raccourci.** Le juge triait par la couleur : 0,78 d'aire sur les couples ambigus dans les scènes, 0,64 sur le réel. Privé d'elle, il n'apprenait plus rien.
+  2. **Le zéro de l'objet.** Sur `sneakers`, il remontait presque toutes les cotes à la fois. C'est exactement ce qu'il devait régler.
+  3. **Une seule sorte d'hésitation apprise.** 1 400 à 2 000 scènes des lois v3 et v4, des avis plus faibles (L1, P1), dont les erreurs n'avaient peut-être pas la forme de celles du réel. Personne ne l'avait mesuré.
+- **Mesuré aujourd'hui** (trente et une lectures, huit objets, chaîne G) : la part de couples de pièces de la même matière, selon leur cote moyenne.
+
+  | cote moyenne entre deux pièces | −1 à 0 | 0 à 1 | 1 à 2 | 2 à 3 | 3 à 4 |
+  |---|---|---|---|---|---|
+  | `moka_pot`, photo, puis matières d'usine (D) | 0,53 et 0,82 | 0,77 et 0,85 | 0,97 et 0,96 | 0,99 et 0,99 | 1,00 et 1,00 |
+  | `Shoe`, photo, puis D1 | 0,59 et 0,47 | 0,80 et 0,71 | 0,85 et 0,89 | 0,93 et 0,93 | 0,98 et 0,99 |
+  | `minotaur`, photo, puis D1 | 0,08 et 0,30 | 0,25 et 0,63 | 0,34 et 0,84 | 0,43 et 0,92 | 0,75 et 0,97 |
+  | `sneakers`, photo, puis sept tirages de matières simulées (médiane) | 0,02 et 0,11 | 0,10 et 0,19 | 0,20 et 0,31 | 0,40 et 0,43 | 0,80 et 0,67 |
+
+- **Ce que cela dit** : une même cote ne veut pas dire la même chose d'un objet à l'autre. Aucun niveau commun ne peut donc convenir, et c'est vrai en simulation aussi. Le meilleur niveau va de −3 à −1,5 pour `sneakers`, de +1 à +3 pour `Shoe`, et de −0,5 à +2,5 pour `moka_pot`. Pour un même objet, la simulation rend à peu près la bonne courbe, **sauf `minotaur`**, dont la photo est bien plus difficile que la copie.
+- **Ce qui changerait cette fois** :
+  1. les avis lus sur les scènes se trompent autant que sur le réel (E265), ce qui n'était pas vérifié pour E149
+  2. aucune couleur en entrée, ni moyenne ni écart, et le seul droit de régler un décalage par objet, puis une correction bornée par couple
+  3. des objets de une à quatorze matières en parts égales, car c'est le nombre de matières qui déplace le niveau
+  4. jugé sur huit vrais objets, chacun pesant pareil, `sneakers` comptée une fois sur huit, et sur le banc
+- **Première marche, la moins chère** : apprendre le seul décalage, un nombre par objet. Si même lui ne passe pas au réel, le reste ne passera pas.
+
