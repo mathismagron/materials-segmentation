@@ -48,7 +48,7 @@ def principal():
 
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("sortie", type=Path), p.add_argument("poids"), p.add_argument("version"), p.add_argument("objets")
-    p.add_argument("--vues", type=int, default=3), p.add_argument("--racine", type=Path, default=Path.home() / "s")
+    p.add_argument("--vues", type=int, default=3), p.add_argument("--cellules", type=int, default=200, help="par matière"), p.add_argument("--racine", type=Path, default=Path.home() / "s")
     a = p.parse_args()
     net, T = depuis(a.poids, torch.device("cuda")).eval(), {}
     for o in a.objets.split(","):
@@ -60,7 +60,7 @@ def principal():
             e, noms = verite_de(f.stem.rsplit("__", 1)[0], d)
             h = np.random.default_rng(int(d["ref"]))
             M = [int(m) for m in np.unique(e[e > 0]) if (e == m).sum() >= 200]
-            t = {m: h.choice(np.flatnonzero(e == m), min(600, int((e == m).sum())), False) for m in M}
+            t = {m: h.choice(np.flatnonzero(e == m), min(a.cellules, int((e == m).sum())), False) for m in M}
 
             def lire(x):
                 cs = cadres_de([{**x, "e": torch.full((len(x["P"]),), -1)}], "cuda")

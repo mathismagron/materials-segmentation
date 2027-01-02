@@ -6792,5 +6792,21 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
   | tout, sur le seul `bronze` | 0,00 | |
 
   Aucun groupe seul ne passe la règle. Les mesures de reflet prises ensemble la passent largement. Le relief, la texture et la couleur sont hors de cause. D1 se trompe donc sur le reflet de deux matières presque mates, et le bronze n'y est pour rien.
-- `Shoe` et le témoin `moka_pot` restent à lire. Le premier essai des photos hybrides est tombé en panne (vues voisines absentes), relancé à 08:24 UTC.
+- **`Shoe`, même règle, même conclusion** (trois vues, 150 cellules par matière) : toutes les mesures de reflet ensemble comblent **0,76** de l'écart et en recréent **0,55**. Texture 0,46 et 0,21, relief au pixel 0,01, jetons 0,07. L'écart de départ y est bien plus petit : perte de 0,307 contre 0,235. Témoin `moka_pot` : 0,223 contre 0,234, aucun écart à combler.
+- **Photos hybrides, `minotaur`, huit vues, 2027-01-02 à 08:38 UTC.** Perte de D1, l'avis de P9 restant celui de la photo.
+
+  | | perte | part de l'écart | résidu lu |
+  |---|---|---|---|
+  | photo | 0,495 | 0 | 0,71 |
+  | photo sans l'erreur par lampe | 0,444 | 0,15 | 0,67 |
+  | photo sans la part large | 0,466 | 0,09 | 0,65 |
+  | photo sans la part fine | 0,440 | 0,16 | 0,70 |
+  | photo, lampes corrigées sans copie ni vérité | 0,438 | 0,17 | 0,65 |
+  | copie | 0,155 | 1 | 0,37 |
+  | copie avec l'erreur par lampe de la photo | 0,204 | 0,86 | 0,54 |
+  | copie avec sa part large | 0,296 | 0,59 | 0,63 |
+  | copie avec sa part fine | 0,358 | 0,40 | 0,52 |
+
+- **Selon la règle, aucune composante n'est la cause à elle seule** : il fallait 0,50, la meilleure fait 0,17. Mais chacune, ajoutée seule à la copie propre, abîme D1 : la part fine recrée 0,60 de l'écart, la part large 0,41. Les causes s'additionnent, et D1 est fragile à chacune.
+- **Ce que ces deux essais ne disent pas** : la part large et la part fine mêlent les défauts de l'appareil et de la forme avec de vraies variations du reflet dans la matière. La copie, elle, n'a qu'un reflet par matière annotée.
 
