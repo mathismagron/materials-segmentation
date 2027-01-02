@@ -65,6 +65,7 @@ def _un(ref):
 
     f = RACINE / "banque" / f"{nom(ref)}.npy"
     try:
+        f.parent.mkdir(parents=True, exist_ok=True)
         t = _tuile.__wrapped__(*ref)
         if not f.exists():
             np.save(f.with_suffix(".tmp.npy"), paquet(t).astype(np.float16))
@@ -163,8 +164,8 @@ class Fiches:
             f = RACINE / "banque" / "fiches.json"
             cls.table = json.loads(f.read_text(encoding="utf-8")) if f.exists() or not os.environ.get("BANQUE_PARESSEUSE") else {}
         if nom(ref) not in cls.table and os.environ.get("BANQUE_PARESSEUSE"):  # une tuile à la fois, quand la banque entière n'est pas utile (jumeaux)
-            (RACINE / "banque").mkdir(parents=True, exist_ok=True)
             cls.table[nom(ref)] = _un(tuple(ref))[1]
+            assert "echec" not in cls.table[nom(ref)], cls.table[nom(ref)]
         d = cls.table[nom(ref)]
         return d[quoi] if pas is None else float(np.interp(np.log(pas), np.log(PAS), d[quoi]))
 
@@ -179,6 +180,8 @@ class SurGPU:
         import torch
 
         k = nom(ref)
+        if os.environ.get("BANQUE_PARESSEUSE") and not (RACINE / "banque" / f"{k}.npy").exists():
+            _un(tuple(ref))
         if k in self.d:
             self.d.move_to_end(k)
             return self.d[k]
