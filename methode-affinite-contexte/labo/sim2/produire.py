@@ -174,6 +174,7 @@ def autre_appareil(desc, geo, n, sc, T):
 
 def principal(a):
     from labo.sim2 import traceur as T
+    from labo.sim2.mesuree_loi import caler
     from labo.sim2.mesurer import prise_de
     from labo.sim2.usine import poses_reparties, recette
 
@@ -224,6 +225,8 @@ def principal(a):
                 print("ECHEC", n, geo.strip().splitlines()[-1], flush=True)
                 j.write(json.dumps({"n": n, "echec": geo.strip().splitlines()[-1]}) + "\n")
                 continue
+            if a.mesuree:
+                desc = caler(desc, n)
             t = time.time()
             for essai in range(3):  # la carte est parfois partagée : on retente, après une attente si sa mémoire est pleine
                 taches, sc2, desc2 = [], None, {"appareil": None, "I0": []}
@@ -285,7 +288,7 @@ def principal(a):
             gpu += time.time() - t
             bons += 1
             en_vol.append((n, {"n": n, **recette(desc, commit), "remede": a.remede, "source": desc["source"], "licence": desc["licence"], "K": len(desc["mats"]), "vues": V, "pas": round(desc["pas"], 3), "refs": lus,
-                               "mats": [{c: m.get(c) for c in ("nom", "sorte", "substance", "tuileA", "tuileB", "finitions")} for m in desc["mats"]], "couleurs": desc["couleurs"], "leds": len(desc["I0"]), **({"appareil": desc2["appareil"], "leds2": len(desc2["I0"])} if a.appareils > 1 else {})},
+                               "mats": [{c: m.get(c) for c in ("nom", "sorte", "substance", "tuileA", "tuileB", "finitions", *(("ampA", "rebond") if a.mesuree else ()))} for m in desc["mats"]], "couleurs": desc["couleurs"], "leds": len(desc["I0"]), **({"appareil": desc2["appareil"], "leds2": len(desc2["I0"])} if a.appareils > 1 else {})},
                            taches))
             noter(j)
             if a.carte:
@@ -315,6 +318,7 @@ if __name__ == "__main__":
     p.add_argument("--appareils", type=int, default=0, help="1 : ajoute les jetons de lampes (E232). 2 : chaque lecture est refaite sous un second appareil (`appareils.py`, E231), sous le numéro de pose + 100")
     p.add_argument("--part_tour", type=float, default=0.0, help="part des scènes dont les caméras font le tour : les poses de référence s'y répartissent, chacune aidée de ses voisines")
     p.add_argument("--loi", default="v2", help="v1 : la loi d'E083, refaite à l'identique. v2 : vraies pièces, métaux corrigés, états et lueur. v2-etats-metaux-lueur : sans eux. sombre : matières très sombres (`sombre.py`). v3+mesurees, v3-proches+mesurees : de vraies matières (`mesurees.py`). v3+tissus, v3+tissus_simules : lots d'essai")
+    p.add_argument("--mesuree", action="store_true", help="E260 : force du relief et effacement par la couleur calés sur de vraies matières (`mesuree_loi.py`). Mêmes scènes, même hasard")
     p.add_argument("--carte", type=float, default=0.0, help="Gio que torch peut garder, quand la carte est partagée. 0 : comme en production")
     p.add_argument("--voies", type=int, default=6_000_000, help="rayons par paquet avec `--carte`")
     p.add_argument("--tasser", action="store_true", help="compresse les lectures (`stockage.lire_lecture`), pour les lots d'entraînement")
