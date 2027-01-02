@@ -35,7 +35,7 @@ SORTES = (("aluminium", "metal:aluminium"), ("laiton", "metal:laiton"), ("bronze
           ("tissu", "tissu"), ("bande", "tissu"), ("maille", "tissu"), ("lacet", "tissu"), ("ruban", "tissu"), ("doublure", "tissu"), ("incertain", "plastique_mat"))
 # log r1, log(r2 / r1), poids du second lobe, log F0, rugosité du diffus, duvet, rugosité du duvet, vernis
 BAS = np.array([math.log(0.05), math.log(1.1), 0.0, math.log(0.01), 0.0, 0.0, 0.2, 0.0])
-HAUT = np.array([math.log(1.0), math.log(6.0), 0.8, math.log(0.10), 1.0, 0.6, 0.8, 0.0])
+HAUT = np.array([math.log(1.0), math.log(6.0), 0.95, math.log(0.30), 1.0, 0.6, 0.8, 0.0])  # F0 jusqu'à 0,30 : à 0,10, presque toutes les matières butaient et l'épaule du reflet manquait (E259)
 BAS_M = np.array([math.log(0.04), math.log(1.1), 0.0, math.log(0.10), 0.0, 0.0, 0.4, 0.0])
 HAUT_M = np.array([math.log(0.7), math.log(8.0), 0.9, math.log(0.98), 0.0, 0.0, 0.4, 0.0])
 
