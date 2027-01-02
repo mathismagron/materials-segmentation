@@ -50,11 +50,11 @@ def fabriquer(a):
     from labo.sim2.usine import Ressources, poses_reparties
     from labo.sim2.usine import fabriquer as usine
 
-    lo, hi = map(int, a.graines.split("-"))
-    res = Ressources(a.sources, controle=lo >= 90000)
+    graines = [int(x) for x in a.graines.split(",")] if "," in a.graines else list(range(*(int(x) + i for i, x in enumerate(a.graines.split("-")))))
+    res = Ressources(a.sources, controle=graines[0] >= 90000)
     ech = torch.as_tensor(echelle_rvb(), dtype=torch.float32, device=DEV)
     faits = 0
-    for n in range(lo, hi + 1):
+    for n in graines:
         nom = f"b{n:05d}"
         base, copies = a.racine / JEU / nom, a.racine / "copies" / nom
         if (base / "objet.json").exists():
@@ -129,6 +129,32 @@ def fabriquer(a):
     print("FIN", faits, flush=True)
 
 
+def _compter(tache):
+    from labo.sim2.usine import Ressources
+    from labo.sim2.usine import fabriquer as usine
+
+    n, sources, famille, loi = tache
+    try:
+        desc, geo = usine(n, Ressources(sources, controle=n >= 90000), famille=famille, loi=loi, tour=True)
+    except Exception as x:
+        return n, 0, type(x).__name__
+    e = np.asarray(geo["e_vrai"] if "e_vrai" in geo else geo["e"]).astype(int)
+    aire = np.linalg.norm(np.cross(*(geo["v"][geo["f"][:, i]] - geo["v"][geo["f"][:, 0]] for i in (1, 2))), axis=1)
+    part = np.bincount(e[e >= 0], aire[e >= 0]) / aire.sum()
+    return n, int((part > 0.005).sum()), sum("mesuree" in m for m in desc["mats"])
+
+
+def trier(a):
+    """Compte les matières de chaque graine, sur les cœurs, pour ne photographier que les chaussures riches."""
+    from concurrent.futures import ProcessPoolExecutor
+
+    lo, hi = map(int, a.graines.split("-"))
+    with ProcessPoolExecutor(a.coeurs) as ex:
+        L = [x for x in ex.map(_compter, [(n, a.sources, a.famille, a.loi) for n in range(lo, hi + 1)]) if x[1] >= a.mini]
+    a.sortie.write_text(json.dumps(L))
+    print(len(L), "graines :", ",".join(str(x[0]) for x in L), "| matières", [x[1] for x in L])
+
+
 def noter(a):
     import glob
 
@@ -157,6 +183,10 @@ if __name__ == "__main__":
     q.add_argument("racine", type=Path), q.add_argument("--graines", required=True), q.add_argument("--famille", default="chaussure_vraie"), q.add_argument("--loi", default="v4+vrais"), q.add_argument("--mini", type=int, default=8)
     q.add_argument("--poses", type=int, default=24), q.add_argument("--spp", type=int, default=48), q.add_argument("--sources", default="~/s"), q.add_argument("--mesuree", action="store_true"), q.add_argument("--voisine", action="store_true")
     q.set_defaults(faire=fabriquer)
+    q = s.add_parser("trier")
+    q.add_argument("sortie", type=Path), q.add_argument("--graines", required=True), q.add_argument("--famille", default="chaussure_vraie"), q.add_argument("--loi", default="v4+vrais"), q.add_argument("--mini", type=int, default=8)
+    q.add_argument("--sources", default="~/s"), q.add_argument("--coeurs", type=int, default=12)
+    q.set_defaults(faire=trier)
     q = s.add_parser("noter")
     q.add_argument("chaine"), q.add_argument("objets"), q.add_argument("--racine", type=Path, default=Path.home() / "s")
     q.set_defaults(faire=noter)
