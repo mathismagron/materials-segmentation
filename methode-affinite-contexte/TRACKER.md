@@ -6441,3 +6441,10 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 
   **Nos tissus ont une trame 1,7 fois trop forte, et aucun effacement par la couleur.** Pour un tissu blanc d'albédo 0,75, les deux se multiplient : la trame de nos photos y est environ 3,5 fois trop visible. Nos cuirs sont au contraire trop lisses. C'est une raison mesurée pour que nos étoffes simulées soient trop faciles à distinguer (E237).
 
+
+### E259. Un juge de ressemblance : photo ou copie ?
+
+- **Outil** (`labo.jumeaux.juger`) : un petit classifieur regarde des fenêtres de 32 pixels, prises au même endroit sur la photo et sur la copie, et dit laquelle est la copie. Il apprend sur tous les objets sauf un, et se note sur celui-là. Cinq familles d'indices, celles que lisent nos réseaux : les 119 mesures, le relief au pixel, les photos lampe par lampe, la description de P9, et un petit réseau qui voit les fenêtres elles-mêmes.
+- **Témoin** : les mêmes photos coupées en deux moitiés de poses, trois tirages. Il doit rester entre 0,45 et 0,55, sinon le juge triche.
+- **But** : 0,5 d'aire par famille sur les objets de contrôle. **Étape franchie**, écrit avant la première lecture : sous 0,65 pour une famille. Chaque correction du simulateur se juge sur les objets de réglage, puis se confirme une fois sur ceux de contrôle.
+- **Réserve** : un juge à 0,5 ne prouve pas que la segmentation se transfère, et un juge à 0,9 ne l'interdit pas. Il dit où regarder. La preuve reste la note sur le réel.
