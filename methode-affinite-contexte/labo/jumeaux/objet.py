@@ -44,6 +44,7 @@ def verite(jeu, objet, n):
         if (d / "materiau_faces.npy").exists():
             e = np.load(d / "materiau_faces.npy").astype(int)
             assert len(e) == n, (len(e), n)
+            e = np.where(e == 255, 0, e)
             return e, ["incertain", *(m["nom"] for m in json.loads((d / "materiaux.json").read_text(encoding="utf-8"))["materiaux"])]
     return np.ones(n, int), ["incertain", objet]
 
@@ -68,7 +69,9 @@ class Objet:
         plein = lambda x, *d: np.broadcast_to(np.float16(x), (3 * nf, *d))
         n = normales_sommets(v, f, lissage)
         self.geo = {"v": v, "f": f, "n": n, "e": self.e.astype(np.uint8), "rho": plein(0.4, 3), "f0": plein(0.04, 3), "r1": plein(0.5), "r2": plein(1), "m": plein(0), "uv": plein(0, 2)}
-        self.desc = {"mats": [self.fiche(m) for m in self.metal], "support": None, "cible": [0, 0, 0]}
+        pose_sur = np.linalg.norm(s.haut) > 0 and np.isfinite(s.sol)
+        self.desc = {"mats": [self.fiche(m) for m in self.metal], "support": {"z": float(v[:, 2].min()) - 0.05, "rayon": 260.0, "albedo": 0.02} if pose_sur else None, "cible": [0, 0, 0]}
+        self.piece = (0.02 if pose_sur else 0.0, 0.0)  # albédo du support, lueur de la pièce
         self.scene = T.Scene(self.desc, self.geo)
         self.ech = t(echelle_rvb())
         self.gain = GAIN.get(jeu, 1.0)
@@ -105,7 +108,7 @@ class Objet:
         ok = torch.as_tensor(brut[:, y - cadre[0], x - cadre[2]].T < 0.9, device=DEV) & ~torch.as_tensor(np.asarray(s.exclues[k]), device=DEV)[None]
         pix = t(np.stack([x, y], 1))
         g = self.geometrie(k, pix)
-        g["ok"] = ok & g.pop("vu")
+        g["ok"], g["sain"] = ok & g["vu"], ok & (g["face"] >= 0)[:, None]
         return {"k": k, "pix": pix, "I": I, "cadre": cadre, "x": x, "y": y, **g}
 
     def geometrie(self, k, pix):
@@ -170,6 +173,7 @@ class Objet:
         e = sc.matiere.long()
         c[:nf, :, :8] = P[e][:, None]
         couleurs = t(couleurs) if not torch.is_tensor(couleurs) else couleurs
+        c[nf:, :, :3], sc.lueur = self.piece
         c[:nf, :, 8:12] = 0
         if uv is not None:
             c[:nf, :, 8:10] = uv

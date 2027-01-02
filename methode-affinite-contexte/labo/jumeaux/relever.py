@@ -95,7 +95,7 @@ def relever(o, v, leds, tours=3, spp=24, releve=None, relief=True, graine=11):
         releve["rho"] = torch.where((vu & touche)[:, None], neuf.clamp(0.001, 0.95), rho)
         if relief and tour < tours - 1:
             g, c = lum(G), lum(T_) / lum(releve["rho"])[:, None].clamp_min(1e-3)
-            a = (v["E"] * v["vu" if "vu" in v else "ok"] / math.pi * 0.95)[..., None] * v["l"]
+            a = (v["E"] * v["vu"] / math.pi * 0.95)[..., None] * v["l"]
             cos = (a * nn[:, None]).sum(2).clamp_min(0)
             indirect = (g - cos).clamp_min(0)
             p = lum(w) * lum(releve["rho"])[:, None] ** 2
@@ -103,7 +103,8 @@ def relever(o, v, leds, tours=3, spp=24, releve=None, relief=True, graine=11):
             M = torch.einsum("nl,nli,nlj->nij", clair, a, a)
             b = torch.einsum("nl,nli->ni", clair * (c - indirect), a)
             force = M.diagonal(dim1=1, dim2=2).sum(1) / 3
-            la = force * torch.where(metal, 3.0, 0.03) + 1e-12
+            reflet = (lum(S0) * ok).sum(1) / (lum(S) * ok).sum(1).clamp_min(1e-9)  # là où le reflet domine, l'ombrage ne dit plus rien du relief
+            la = force * torch.where(metal, 3.0, 0.02 + 2.0 * reflet**2) + 1e-12
             M = M + la[:, None, None] * torch.eye(3, device=DEV)
             x = torch.linalg.solve(M, (b + la[:, None] * N)[..., None])[..., 0]
             x = torch.nn.functional.normalize(x, dim=1)
@@ -114,6 +115,32 @@ def relever(o, v, leds, tours=3, spp=24, releve=None, relief=True, graine=11):
         elif not relief:
             releve["n"] = N.clone()
     return releve
+
+
+@torch.no_grad()
+def regler_piece(o, vues, R, mats, faces, leds):
+    """Albédo du support et lueur de la pièce, lus dans les ombres : là, rien ne vient droit de la lampe."""
+    if o.desc["support"] is None:
+        essais = [(0.0, l) for l in (0, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2)]
+    else:
+        essais = [(a, l) for a in (0.002, 0.01, 0.03, 0.08, 0.2) for l in (0, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2)]
+    mieux = (np.inf, o.piece)
+    for e in essais:
+        o.piece, c, n = e, 0.0, 0
+        o.poser(mats, faces)
+        for v, r in zip(vues, R):
+            m = v["sain"] & ~v["vu"]
+            m[:, [j for j in range(o.L) if j not in set(leds)]] = False
+            if int(m.sum()) < 200:
+                continue
+            p = 0.003 * float(lum(v["I"])[v["ok"]].mean())
+            d = (torch.log(lum(o.tracer(v["k"], v["pix"], 32, 9, r)) + p) - torch.log(lum(v["I"]).clamp_min(0) + p)).abs().clamp(max=3)
+            c, n = c + float(d[m].sum()), n + int(m.sum())
+        if n and c / n < mieux[0]:
+            mieux = (c / n, e)
+    o.piece = mieux[1]
+    o.poser(mats, faces)
+    return mieux
 
 
 QS = (0.05, 0.25, 0.5, 0.75, 0.9, 0.97, 0.99)
@@ -146,6 +173,7 @@ def regler(o, vues, leds, essais, graine=0, dire=print):
                 c = torch.cat([r["rho"][v["mat"] == i] for v, r in zip(vues, R)])
                 if len(c):
                     couleurs[i] = c.mean(0).clamp(0.003, 0.95).cpu().numpy()
+            dire("   pièce (écart dans l'ombre, (support, lueur))", regler_piece(o, vues, R, matieres(o, q, teinte), couleurs, leds))
             note[:], G = np.inf, None
         p = q if np.isinf(note).all() else np.clip(q + h.normal(size=q.shape) * (haut - bas) * larg * (h.random(q.shape) < 0.45), bas, haut)
         o.poser(matieres(o, p, teinte), couleurs)
@@ -205,12 +233,19 @@ def renvoyer(o, vues, R, couleurs, cote=2.0):
 
 def unir(o, v, r, n=3):
     """Une couleur par matière, ou jusqu'à trois quand elle en a plusieurs franches (doublure noire et jaune) : chaque pixel prend la plus proche."""
-    rho = r["rho"].clone()
+    rho, f0 = r["rho"].clone(), r["f0"].clone()
+    h, w = v["cadre"][1] - v["cadre"][0], v["cadre"][3] - v["cadre"][2]
+    place = (v["pix"][:, 1].long() - v["cadre"][0]) * w + v["pix"][:, 0].long() - v["cadre"][2]
     for i in range(o.K):
         j = torch.nonzero(v["mat"] == i)[:, 0]
         if len(j) < 50:
             continue
-        x = r["rho"][j].clamp_min(1e-3).log()
+        f0[j] = r["f0"][j].mean()
+        # couleur lissée sur 7 pixels dans la matière : chaque grain de la photo choisirait sinon sa propre teinte
+        z = torch.zeros(4, h * w, device=DEV)
+        z[:3, place[j]], z[3, place[j]] = r["rho"][j].clamp_min(1e-3).log().T, 1
+        z = torch.nn.functional.avg_pool2d(z.view(1, 4, h, w), 7, 1, 3)[0].reshape(4, -1)[:, place[j]]
+        x = (z[:3] / z[3].clamp_min(1e-6)).T
         c = x[torch.randperm(len(x), device=DEV, generator=torch.Generator(DEV).manual_seed(0))[:20_000]]
         m = c.median(0).values[None]
         while len(m) < n:
@@ -222,7 +257,7 @@ def unir(o, v, r, n=3):
                 a = torch.cdist(c, m).argmin(1)
                 m = torch.stack([c[a == z].median(0).values if (a == z).sum() > 20 else m[z] for z in range(len(m))])
         rho[j] = m.exp()[torch.cdist(x, m).argmin(1)]
-    return rho
+    return rho, f0
 
 
 def d_usine(o, pas, graine):
@@ -303,7 +338,7 @@ def principal():
     faces = renvoyer(o, V, R, couleurs)
     print(f"réglé, {time.time() - t0:.0f} s", flush=True)
     # 2. Le jugement, sur des poses et des lampes qui n'ont rien réglé
-    bilan = {"objet": a.objet, "noms": o.noms, "numeros": o.numeros.tolist(), "q": q.tolist(), "teinte": teinte.tolist(), "couleurs": couleurs.tolist(), "regl": regl, "juge": {}}
+    bilan = {"objet": a.objet, "piece": o.piece, "noms": o.noms, "numeros": o.numeros.tolist(), "q": q.tolist(), "teinte": teinte.tolist(), "couleurs": couleurs.tolist(), "regl": regl, "juge": {}}
     o.poser(mats, faces)
     for k in juge:
         v = o.vue(k, 3 * a.pixels)
@@ -331,13 +366,13 @@ def principal():
         o.poser(mats, faces)
         tout = list(range(o.L))
         base = relever(o, v, tout)
-        uni = unir(o, v, base)
+        uni, uni_f0 = unir(o, v, base)
         plate = relever(o, v, tout, relief=False) if any(VERSIONS[n[0]][1] == "maille" for n in reste) else None
         for n in reste:
             couleur, relief, reflet = VERSIONS[n[0]]
             r = dict(plate if relief == "maille" else base)
             if couleur == "uni":
-                r["rho"] = uni
+                r["rho"], r["f0"] = uni, uni_f0
             if relief == "usine":
                 r["n"], r["motif"] = torch.zeros_like(base["n"]), True
             if reflet == "usine":
