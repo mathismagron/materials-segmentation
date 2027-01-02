@@ -6470,6 +6470,11 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 - **But** : 0,5 d'aire par famille sur les objets de contrôle. **Étape franchie**, écrit avant la première lecture : sous 0,65 pour une famille. Chaque correction du simulateur se juge sur les objets de réglage, puis se confirme une fois sur ceux de contrôle.
 - **Réserve** : un juge à 0,5 ne prouve pas que la segmentation se transfère, et un juge à 0,9 ne l'interdit pas. Il dit où regarder. La preuve reste la note sur le réel.
 
+- **Corrigé le 2027-01-02 à 04:37 UTC, après une critique neuve. Deux phrases de cette fiche sont fausses.**
+  1. « L'effet est encore plus net sur le cuir » : non. Un reflet blanc pèse plus dans le canal sombre, et imite l'effacement. Reflet, relief et effacement ajustés ensemble, `f` vaut 0,80 pour les tapis, **0,50 pour les tissus**, 0,50 pour les papiers, 0,35 pour les pierres, 0,10 pour les bois, **0,05 pour les cuirs** et 0 pour les feutres.
+  2. « Nos tissus ont une trame 1,7 fois trop forte » : cela ne vaut que pour nos tuiles fabriquées. Près de la moitié des tissus des scènes prennent une texture libre, plus plate. Sur le banc des plaques (E262), la médiane de nos tissus est bonne (0,22 pour 0,19), seuls les plus marqués sont trop forts (0,44 pour 0,32).
+- Pente vraie à 0,27 mm, reflet ôté : tissus 0,20, feutres 0,21, tapis 0,33, cuirs 0,13, bois 0,04, pierres 0,10, papiers 0,16. Ce sont ces valeurs qui entrent dans la loi.
+
 ### E262. Nos matières face aux vraies, sans objet ni forme
 
 - **Outil** (`labo.jumeaux.plaques`) : une plaque de chaque matière de nos lois, vue et éclairée comme les 84 matières d'UBO2014, à 0,27 mm par pixel, avec leurs couleurs. Les mêmes nombres se lisent des deux côtés. 264 plaques (24 par sorte).

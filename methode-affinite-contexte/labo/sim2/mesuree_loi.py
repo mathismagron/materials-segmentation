@@ -15,11 +15,10 @@ from pathlib import Path
 
 import numpy as np
 
-# substance des tuiles : (pente médiane vue à 0,27 mm, écart-type du logarithme, f moyen). Médianes et quarts mesurés par `labo.jumeaux.rebonds`. Les lignes « supposé » n'ont pas de mesure
+# substance des tuiles : (pente médiane vue à 0,27 mm, écart-type du logarithme, f). Reflet, relief et effacement ajustés ensemble par `labo.jumeaux.ajuster` : lus à part, le reflet blanc d'un cuir passait pour un effacement
 CLASSES = {
-    "tissu": (0.36, 0.45, 0.70), "duveteux": (0.27, 0.25, 0.35), "cuir": (0.25, 0.35, 0.70), "bois": (0.07, 0.30, 0.46), "pierre": (0.14, 0.45, 0.34), "papier": (0.18, 0.25, 0.58),
-    "ceramique": (None, 0, 0.34),  # supposé : f de la pierre
-    "mousse": (None, 0, 0.55), "caoutchouc": (None, 0, 0.45), "plastique": (None, 0, 0.45),  # supposé : force gardée, effacement entre pierre et tissu
+    "tissu": (0.20, 0.50, 0.50), "duveteux": (0.21, 0.20, 0.0), "cuir": (0.13, 0.25, 0.05), "bois": (0.044, 0.20, 0.10), "pierre": (0.10, 0.60, 0.35), "papier": (0.155, 0.20, 0.50),
+    "ceramique": (None, 0, 0.05), "mousse": (None, 0, 0.30), "caoutchouc": (None, 0, 0.10), "plastique": (None, 0, 0.10),  # supposé, sans mesure : la force de la tuile est gardée
 }
 BORNES = (0.12, 6.0)
 # classe de nos tuiles -> classes mesurées où tirer le reflet
