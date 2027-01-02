@@ -30,7 +30,7 @@ FLOU_BRILLANT = 0.3  # `blur_glossy` de `rendre.py`
 ECRETAGE = 300.0    # somme RVB au-delà de laquelle une contribution indirecte est bornée. Cycles : 30 (`sample_clamp_indirect` = 10), à remettre pour s'y comparer
 ROULETTE = 20.0     # survie d'un chemin de poids w : w * ROULETTE. À 1, un reflet sur du plastique noir (0,05) passait une fois sur 20, 20 fois trop clair : des points blancs
 N_MAT = 28
-SUR = {k: i for i, k in enumerate(("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond", "sss", "tA", "nA", "cA", "tB", "nB", "cB", "lambert", "tC", "nC", "cC", "verre", "halo_n"))}
+SUR = {k: i for i, k in enumerate(("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond", "sss", "tA", "nA", "cA", "tB", "nB", "cB", "lambert", "tC", "nC", "cC", "verre", "halo_n", "rebond"))}
 LONGUEURS = (0.61, 0.54, 0.465)  # micromètres, centres des trois canaux : le halo d'un poli fin diffuse plus le bleu
 
 
@@ -148,7 +148,7 @@ class Scene:
         for i, m in enumerate(mats):
             l = {"metal": m["metal"], "w2": m["w2"], "sigma": min(1.0, m["sigma"]), "sheen": m["sheen"], "sheen_r": m.get("sheen_r", 0.4), "vernis": m["vernis"],
                  "vernis_r": m.get("vernis_r", 0.06), "aniso": m["aniso"] if "tan" in geo else 0.0, "fond": float(m["metal"] and m["fond"] > 0), "sss": m.get("sss_mm", 0.0), "verre": m.get("verre", 0.0),
-                 "halo_n": m.get("halo_n", 0.0)}
+                 "halo_n": m.get("halo_n", 0.0), "rebond": m.get("rebond", 0.0)}
             for couche in "ABC":
                 x = self.gpu(tuple(m["tuile" + couche])) if "tuile" + couche in m else paquet_tuile(geo, m, i, couche)
                 if x is not None:
@@ -160,7 +160,7 @@ class Scene:
         table[len(mats), SUR["lambert"]] = 1
         self.table = tampon(table)
         self.tuiles = dr.cuda.ad.Float16(torch.cat(tuiles) if tuiles else torch.zeros(8, device="cuda", dtype=torch.float16))
-        self.verre = any(m.get("verre") for m in mats)
+        self.verre, self.rebond = any(m.get("verre") for m in mats), any(m.get("rebond") for m in mats)
         self.sss, self.metal = any(m.get("sss_mm") for m in mats), any(m["metal"] for m in mats)
         self.matiere = e[: self.n_objet]
         self.bruyante = torch.tensor([bool(m.get("sss_mm") or m["metal"] or m.get("verre")) for m in mats], device="cuda")
@@ -220,7 +220,7 @@ class Point:
 
     DRJIT_STRUCT = {"P": V3, "Ng": V3, "Ns": V3, "N": V3, "Nd": V3, "Nc": V3, "T": V3, "V": V3, "rho": C3, "f0": C3, "a1": F, "a2": F, "w2": F, "w2c": C3, "sigma": F, "metal": M, "fond": F, "sheen": F, "sheen_r": F,
                     "vernis": F, "vernis_r": F, "ac": F, "aniso": F, "sss": F, "nv": F, "nvc": F, "wd1": F, "wd2": F, "ws": F, "wsheen": F, "wcoat": F, "ecoat": F, "ab1": F, "ab2": F, "acoat": F, "asheen": F, "verre": F,
-                    "lambert": M, "prim": U, "b": V2}
+                    "lambert": M, "prim": U, "b": V2, "Nb": V3, "pente": V3, "efface": C3}
 
 
 def fresnel(c, eta):
@@ -282,6 +282,7 @@ def surface(sc, tab, prim, b, V, actif, min_pdf, releve=None):
     c1, c2 = dr.cross(e2, nn) / aire2, dr.cross(nn, e1) / aire2
     pente = s[0] * (du[0] * c1 + du[1] * c2) + s[1] * (dv[0] * c1 + dv[1] * c2)
     q.Nd = dr.normalize(q.Ns - pente)
+    q.Nb, q.pente, q.efface = V3(q.Ns), V3(pente), C3(1)
     f_r = dr.exp(s[2])
     limiter = lambda r: dr.clip(r * f_r, 0.03, 1)
     f0 = f0 * dr.exp(s[3])
@@ -289,7 +290,9 @@ def surface(sc, tab, prim, b, V, actif, min_pdf, releve=None):
     if releve is not None:  # E258 : la couleur, la normale et la force du reflet de ce pixel, lues sur une vraie photo
         place, ici = releve[0], actif & releve[1]
         n_ = dr.gather(V3, sc["rel_n"], place, ici)
-        q.Nd = dr.select(ici & (dr.squared_norm(n_) > 0.25), dr.normalize(n_), q.Nd)
+        lue = ici & (dr.squared_norm(n_) > 0.25)
+        q.Nd = dr.select(lue, dr.normalize(n_), q.Nd)
+        q.Nb, q.pente = dr.select(lue, q.Nd, q.Nb), dr.select(lue, V3(0), q.pente)  # un relief lu sur une photo est déjà effacé
         motif = C3(dr.exp(s[4]), dr.exp(s[5]), dr.exp(s[6])) if sc.get("rel_motif") else C3(1)  # une matière d'usine garde le motif de sa tuile
         rho = dr.select(ici, dr.gather(C3, sc["rel_rho"], place, ici) * motif, rho)
         f0 = f0 * dr.select(ici, dr.exp(dr.gather(F, sc["rel_f0"], place, ici)), 1)
@@ -300,6 +303,7 @@ def surface(sc, tab, prim, b, V, actif, min_pdf, releve=None):
     a1, a2 = limiter(r1) ** 2, limiter(r2) ** 2
     q.a1, q.a2 = dr.maximum(a1, flou), dr.maximum(a2, flou)
     q.rho, q.f0, q.metal = dr.clip(rho, 0, 1), dr.clip(f0, 0, 1), par("metal") > 0.5
+    q.efface = 1 - par("rebond") * q.rho  # E260 : plus la couleur est claire, plus la lumière renvoyée d'un flanc à l'autre efface l'ombrage du relief
     w2, k = par("w2"), dr.exp(dr.clip(s[7] + A[2].w, -4, 4))
     q.w2 = w2 * k / (1 - w2 + w2 * k)  # le halo prend au coeur ce qu'il gagne : l'énergie ne change pas
     hn = par("halo_n")
@@ -396,9 +400,11 @@ def eclairer(sc, tab, q, L, pdfs=None):
     t2 = dr.clip(0.125 * (1 / dr.maximum(cd * cd, 1e-9) - 1), 0, 1)
     ombre = 2 / (1 + dr.sqrt(1 + t2 * (1 / dr.maximum(ci * ci, 1e-9) - 1)))
     ombre = dr.select((cd >= 0.99999) | (ci >= 1), 1, dr.select(ci < 1e-6, 0, ombre))
-    ombre = dr.select(nsl * dr.dot(q.Ns, q.Nd) * nld < 0, 0, ombre)
+    ombre = dr.select(nsl * dr.dot(q.Ns, q.Nd) * nld < 0, 0, ombre)  # avant que `nld` ne devienne une couleur
     lambert = dr.maximum(dr.dot(q.Nd, L), 0) / PI
     # Diffus
+    if sc.get("rebond"):
+        nld = C3(*(dr.maximum(dr.dot(dr.normalize(q.Nb - q.efface[i] * q.pente), L), 0) for i in range(3)))
     diffus = q.rho * _eon(nld, nvd, dr.dot(L, q.V), q.sigma, q.rho) * dr.lerp(q.wd1, q.wd2, q.w2) * dr.select(q.sss > 0, 0, 1)
     diffus += dr.select(q.fond > 0, q.rho * lambert, 0)
     s = diffus * ombre
@@ -655,6 +661,8 @@ def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, 
             buf["rel_motif"] = dr.opaque(F, 1.0)
     buf["ecretage"], buf["flou_brillant"] = dr.opaque(F, ecretage or ECRETAGE), dr.opaque(F, FLOU_BRILLANT)
     buf["roulette"] = dr.opaque(F, ROULETTE)
+    if sc.rebond:
+        buf["rebond"] = dr.opaque(F, 1.0)
     buf["fuite"] = dr.zeros(F, N * 3)
     dr.make_opaque(buf["fuite"])
     cam, cen, pix, vu = tampon(t(R)), tampon(t(C)), tampon(t(pixels)), tampon(vue, U)

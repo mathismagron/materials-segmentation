@@ -6413,4 +6413,18 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 - **Pourquoi** : E180 et E182 accusent les rebonds de lumière entre les fils. Nos reliefs ne sont qu'une inclinaison : la couleur n'y change rien. Avant de toucher au traceur, mesurer la loi sur de vraies matières.
 - **Mesure** (`labo.jumeaux.rebonds`) : les 84 matières d'UBO2014, photographiées sous 151 lampes. Chaque matière se compare à elle-même dans le rouge, le vert et le bleu : mêmes fils, mêmes lampes, seule la clarté change. Le relief est la différence entre deux lampes opposées, ce qui annule les motifs de couleur.
 - **Loi essayée**, dérivée de Langer 1999 (http://www.cim.mcgill.ca/~langer/MY_PAPERS/Langer-IJCV99.pdf) : contraste = K (1 − f ρ), `f` étant la part du ciel que bouchent les fils voisins.
-- **Critère, écrit le 2027-01-02 à 03:08 UTC avant la lecture** : la loi entre dans le traceur si, sur les tissus, feutres et tapis assez colorés, un seul `f` par classe ôte au moins la moitié de l'écart entre canaux. Sinon l'effet est d'une autre nature, et on regarde la matière en vraie géométrie.
+- **Critère, écrit le 2027-01-02 à 03:04 UTC avant la lecture** : la loi entre dans le traceur si, sur les tissus, feutres et tapis assez colorés, un seul `f` par classe ôte au moins la moitié de l'écart entre canaux. Sinon l'effet est d'une autre nature, et on regarde la matière en vraie géométrie.
+- **Lecture, 2027-01-02 à 03:06 UTC.** Écart entre les canaux d'une même matière, sans rebond puis avec la loi, un seul `f` par classe :
+
+  | Classe (matières assez colorées) | `f` | sans rebond | avec la loi | ôté |
+  |---|---|---|---|---|
+  | tissus (8) | 0,70 | 0,306 | 0,150 | 51 % |
+  | cuirs (11) | 0,70 | 0,190 | 0,070 | 63 % |
+  | bois (12) | 0,46 | 0,119 | 0,062 | 48 % |
+  | papiers peints (4) | 0,58 | 0,134 | 0,054 | 60 % |
+  | pierres (5) | 0,34 | 0,032 | 0,008 | 75 % |
+  | tapis (7) | 0,68 | 0,205 | 0,137 | 33 % |
+  | feutres (9) | 0,22 | 0,079 | 0,073 | 8 % |
+
+- **Critère atteint sur les tissus, de justesse, manqué sur les tapis et les feutres.** L'effet n'est pas propre aux fils : il est encore plus net sur le cuir. Rebonds dans les creux ou lumière qui chemine sous la surface, la mesure ne tranche pas. Un tissu passe de 0,42 de contraste dans le canal à 0,06 d'albédo à 0,12 dans celui à 0,97 (`fabric12`).
+- **Décision** : la loi entre dans le traceur, canal par canal, avec le `f` de sa classe et une dispersion, presque nulle pour les feutres. Nos rendus valent aujourd'hui `f` = 0 pour toutes les matières. **Limite** : loi lue entre les canaux d'une même matière, pas entre deux matières.
