@@ -41,6 +41,8 @@ def verite_pixels(cas):
     if objet in (*DEV2, *DEV3, *MESURES, *PELUCHES, *PREUVES):
         B = Path.home() / "donnees" / ("dev2-affinite" if objet in DEV2 else "dev3-affinite" if objet in DEV3 else "bonn2012" if objet in MESURES else "openillumination")
         return np.asarray(Image.open(B / objet / "verite" / "d8" / f"pose_{pose:02d}" / "materiau.png")).astype(np.int64)
+    if objet[0] == "b" and objet[1:].isdigit():  # E268 : le banc de chaussures simulées aux vraies matières
+        return np.asarray(Image.open(Path(os.environ["MATERIALS_SEG_DATA"]) / "banc258" / objet / "verite" / "d8" / f"pose_{pose:02d}" / "materiau.png")).astype(np.int64)
     if juge230(objet):  # E230 : `juge230a/c01a`, `juge230b/c01b`, `juge230x/c01_xbaaa`
         jeu = "juge230" + ("x" if "_" in objet else objet[-1])
         return np.asarray(Image.open(Path(os.environ["MATERIALS_SEG_DATA"]) / jeu / objet / "verite" / "d8" / f"pose_{pose:02d}" / "materiau.png")).astype(np.int64)
