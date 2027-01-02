@@ -6428,3 +6428,16 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 
 - **Critère atteint sur les tissus, de justesse, manqué sur les tapis et les feutres.** L'effet n'est pas propre aux fils : il est encore plus net sur le cuir. Rebonds dans les creux ou lumière qui chemine sous la surface, la mesure ne tranche pas. Un tissu passe de 0,42 de contraste dans le canal à 0,06 d'albédo à 0,12 dans celui à 0,97 (`fabric12`).
 - **Décision** : la loi entre dans le traceur, canal par canal, avec le `f` de sa classe et une dispersion, presque nulle pour les feutres. Nos rendus valent aujourd'hui `f` = 0 pour toutes les matières. **Limite** : loi lue entre les canaux d'une même matière, pas entre deux matières.
+- **Force du relief, 03:14 UTC.** Pente du relief visible (racine de la moyenne des carrés), ramenée à une couleur noire. Médiane, puis premier et troisième quarts :
+
+  | | vraies matières, 0,09 mm | vraies, 0,27 mm | nos tuiles, 0,10 mm | nos tuiles, 0,25 mm |
+  |---|---|---|---|---|
+  | tissu | 0,47 (0,35 à 0,53) | 0,36 (0,26 à 0,49) | **0,70** (0,49 à 0,84) | **0,61** (0,40 à 0,75) |
+  | cuir | 0,45 (0,34 à 0,52) | 0,35 (0,24 à 0,40) | lisse 0,10, grainé 0,24 | 0,05 et 0,22 |
+  | feutre, et nos tissus duveteux | 0,27 | 0,25 | 0,63 | 0,54 |
+  | bois | 0,09 | 0,07 | 0,18 | 0,15 |
+  | pierre | 0,17 | 0,14 | 0,14 | 0,13 |
+  | papier | 0,23 | 0,18 | 0,06 | 0,05 |
+
+  **Nos tissus ont une trame 1,7 fois trop forte, et aucun effacement par la couleur.** Pour un tissu blanc d'albédo 0,75, les deux se multiplient : la trame de nos photos y est environ 3,5 fois trop visible. Nos cuirs sont au contraire trop lisses. C'est une raison mesurée pour que nos étoffes simulées soient trop faciles à distinguer (E237).
+

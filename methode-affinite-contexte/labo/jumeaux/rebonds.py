@@ -17,6 +17,9 @@ import torch
 from labo.sim2.mesurees import lire, valeurs
 
 
+FINESSES = (1, 2, 3, 5)  # côté du pixel, en points de la mesure (0,09 à 0,1 mm chacun)
+
+
 def mesurer(f, dev, n=12_000):
     m = lire(f, dev)
     d = torch.as_tensor(m.directions, dtype=torch.float32)
@@ -28,8 +31,13 @@ def mesurer(f, dev, n=12_000):
     t = t[torch.randperm(len(t), generator=torch.Generator(dev).manual_seed(0), device=dev)[:n]]
     V = torch.as_tensor([[0.0, 0, 1.0]], device=dev).expand(len(t), 3)
     R = torch.cat([valeurs(m, t[a:a + 1500], V[a:a + 1500]) for a in range(0, len(t), 1500)])  # [n, D, 3]
+    # Les mêmes paires de lampes sur une fenêtre pleine, pour moyenner comme le ferait un pixel plus gros
+    cote = 180
+    yy, xx = torch.meshgrid(torch.arange(100, 100 + cote, device=dev), torch.arange(100, 100 + cote, device=dev), indexing="ij")
+    tt = (yy * l + xx).reshape(-1)
+    plein = lambda i: torch.cat([valeurs(m, tt[a:a + 4000], V[:1].expand(len(tt[a:a + 4000]), 3))[:, i] for a in range(0, len(tt), 4000)])
     rho = math.pi * (R[:, L] / d[L, 2].to(dev)[None, :, None]).mean((0, 1)).cpu().numpy()
-    C = []
+    C, paires = [], []
     for i in L.tolist():
         e = ((ph[L] - ph[i] - math.pi + math.pi) % (2 * math.pi) - math.pi).abs() + 0.02 * (th[L] - th[i]).abs()
         j = int(L[e.argmin()]) if float(e.min()) < 0.2 else None
@@ -41,7 +49,15 @@ def mesurer(f, dev, n=12_000):
                 continue
         a, b = R[:, i] / R[:, i].mean(0), R[:, j] / R[:, j].mean(0)
         C.append((((a - b) / 2).std(0)).cpu().numpy())
-    return rho, np.median(np.stack(C), 0), len(C)
+        paires.append((i, j))
+    paires = paires[:: max(1, len(paires) // 6)][:6]
+    x = plein(sorted({k for p in paires for k in p}))
+    rang, G = {k: q for q, k in enumerate(sorted({k for p in paires for k in p}))}, {s: [] for s in FINESSES}
+    for i, j in paires:
+        d = (x[:, rang[i]] / x[:, rang[i]].mean(0) - x[:, rang[j]] / x[:, rang[j]].mean(0)).T.view(1, 3, cote, cote) / 2
+        for s in FINESSES:
+            G[s].append(torch.nn.functional.avg_pool2d(d, s).flatten(2).std(2)[0].cpu().numpy())
+    return rho, np.median(np.stack(C), 0), len(C), {s: np.median(np.stack(v), 0).tolist() for s, v in G.items()}, m.cote_mm / m.largeur
 
 
 def ajuster(M, F=np.linspace(0, 1.2, 61)):
@@ -66,8 +82,8 @@ if __name__ == "__main__":
     for c in a.classes:
         M = []
         for f in sorted(a.btf.glob(f"{c}*.btf")):
-            rho, C, n = mesurer(f, a.dev)
-            T[f.stem] = {"rho": rho.tolist(), "contraste": C.tolist(), "paires": n}
+            rho, C, n, G, mm = mesurer(f, a.dev)
+            T[f.stem] = {"rho": rho.tolist(), "contraste": C.tolist(), "paires": n, "finesses": G, "mm": mm}
             M.append((rho, C))
             s = np.polyfit(rho, np.log(C), 1)[0] if np.ptp(rho) > 0.1 else float("nan")
             print(f"{f.stem:14s} albédo {rho.round(2)} contraste {C.round(3)} pente {s:+.2f}", flush=True)
