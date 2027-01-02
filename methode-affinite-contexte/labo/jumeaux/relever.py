@@ -24,7 +24,8 @@ from labo.jumeaux.objet import DEV, Objet, t
 FLOU, BRUIT = 0.45, ((5e-9, 3e-10, 1.3e-9), (4e-5, 1.2e-5, 1.85e-5))  # variance a + b I du capteur de MARTINE, par couleur, lue par `labo.jumeaux.bruit` sur `moka_pot` et `rock` : le rouge est le plus bruité
 # Chaque copie dit d'où viennent la couleur, le relief et le reflet. photo : lu pixel par pixel. uni : une couleur par matière (`unir`). maille : le maillage seul. usine : une matière de nos lois
 VERSIONS = {"A": ("photo", "photo", "regle"), "B": ("photo", "maille", "regle"), "C": ("uni", "photo", "regle"), "D": ("uni", "usine", "usine"), "E": ("photo", "photo", "usine"), "F": ("uni", "usine", "regle"),
-            "G": ("uni", "mesuree", "mesuree")}  # G : la copie D, avec la loi du relief mesurée sur de vraies matières (E260)
+            "I": ("photo", "usine", "usine"),
+            "G": ("uni", "mesuree", "mesuree"), "H": ("photo", "mesuree", "mesuree"), "J": ("clarte", "photo", "regle"), "K": ("teinte", "photo", "regle"), "L": ("lisse", "photo", "regle"), "M": ("fin", "photo", "regle"), "N": ("uni", "mesuree", "regle")}  # G : la copie D, avec la loi du relief mesurée sur de vraies matières (E260)
 # Matière annoncée par l'annotation -> sorte de nos lois (`labo.sim2.matieres.SORTES`), premier mot trouvé
 SORTES = (("aluminium", "metal:aluminium"), ("laiton", "metal:laiton"), ("bronze", "metal:bronze"), ("dorure", "metal:or"), ("couche_verte", "pierre_brute"), ("marbre", "pierre_polie"), ("peinture", "laque"), ("bois_laque", "bois_verni"),
           ("bois", "bois_brut"), ("ceramique", "email"), ("plastique_noir", "plastique_satine"), ("film", "plastique_satine"), ("plastique", "plastique_satine"), ("mousse", "mousse"), ("caoutchouc", "caoutchouc"), ("daim", "daim"),
@@ -261,6 +262,28 @@ def unir(o, v, r, n=3):
     return rho, f0
 
 
+def melanger(o, v, uni, vraie, genre):
+    """Une partie seulement des variations de couleur de la photo. `clarte` ou `teinte` : l'une des deux, l'autre unie. `lisse` ou `fin` : au-dessus ou au-dessous de 3 mm."""
+    a, b = uni.clamp_min(1e-3).log(), vraie.clamp_min(1e-3).log()
+    d = b - a
+    if genre in ("clarte", "teinte"):
+        c = d.mean(1, keepdim=True)
+        return (a + (c if genre == "clarte" else d - c)).exp().clamp(0.001, 0.95)
+    h, w = v["cadre"][1] - v["cadre"][0], v["cadre"][3] - v["cadre"][2]
+    place = (v["pix"][:, 1].long() - v["cadre"][0]) * w + v["pix"][:, 0].long() - v["cadre"][2]
+    mm = float((v["P"] - t(o.camera(v["k"])[1])).norm(dim=1).median()) / o.camera(v["k"])[2][0]
+    k = max(3, round(3 / mm) // 2 * 2 + 1)
+    s = torch.zeros_like(d)
+    for i in range(o.K):
+        j = torch.nonzero(v["mat"] == i)[:, 0]
+        if len(j):
+            z = torch.zeros(4, h * w, device=DEV)
+            z[:3, place[j]], z[3, place[j]] = d[j].T, 1
+            z = torch.nn.functional.avg_pool2d(z.view(1, 4, h, w), k, 1, k // 2)[0].reshape(4, -1)[:, place[j]]
+            s[j] = (z[:3] / z[3].clamp_min(1e-6)).T
+    return (a + (s if genre == "lisse" else d - s)).exp().clamp(0.001, 0.95)
+
+
 def d_usine(o, pas, graine, mesuree=False):
     """Une matière de nos lois pour chaque matière de l'objet, de la même sorte, deux à deux distinctes comme l'usine l'exige. Rend (fiches pour `Objet.poser`, tuiles)."""
     import random
@@ -333,7 +356,7 @@ def principal():
     o = Objet(a.jeu, a.objet, a.tier, a.pas)
     print(a.objet, len(o.geo["f"]), "faces,", o.K, "matières", o.noms, "métal", o.metal.tolist(), f"{time.time() - t0:.0f} s", flush=True)
     toutes = list(o.s.poses)
-    poses = sorted({k for r in a.refs for k in choisir_vues(o.s, r, a.vues)})
+    poses = sorted({k for r in a.refs for k in (choisir_vues(o.s, r, a.vues) if a.vues > 1 else [r])})
     o.s.poses = toutes
     # 1. Le reflet
     regl = choisir_vues(o.s, a.refs[0], max(a.reglage, 2))[: a.reglage]
@@ -381,6 +404,8 @@ def principal():
             r = dict(plate if relief == "maille" else base)
             if couleur == "uni":
                 r["rho"], r["f0"] = uni, uni_f0
+            elif couleur != "photo":
+                r["rho"], r["f0"] = melanger(o, v, uni, base["rho"], couleur), uni_f0 if couleur == "teinte" else base["f0"]
             if relief in ("usine", "mesuree"):
                 r["n"], r["motif"] = torch.zeros_like(base["n"]), True
             if reflet in ("usine", "mesuree"):
