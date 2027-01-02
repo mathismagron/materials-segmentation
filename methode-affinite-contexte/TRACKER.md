@@ -6545,7 +6545,8 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
   | `sneakers` | **0,710** (9 pures sur 14) | **0,746** (9) | 0,721 (7) | 0,752 (10) | **0,876** (12) | **0,915** (13) |
   | `moka_pot` | 0,804 (2 sur 3) | 0,857 (3) | 0,885 (3) | 0,930 (3) | 0,951 (2) | 0,940 (2) |
 
-- **La copie fidèle fait la même note que la photo, à 0,036 près. La copie aux matières d'usine fait 0,17 à 0,20 de mieux, avec la même forme et le même nombre de matières.** Ni le nombre de matières, ni la forme, ni les lampes, ni l'appareil n'expliquent donc l'échec.
+- **La copie fidèle fait la même note que la photo, à 0,036 près.**
+- **Corrigé par E267** : j'avais écrit que nos matières font 0,17 à 0,20 de mieux. C'était un seul tirage. Sur trois, elles font 0,81 en moyenne, de 0,67 à 0,88. L'écart réel avec la photo est d'environ 0,10, et un tirage sur trois est plus dur que la photo.
 
 ### E267. La même chaussure, habillée des vraies matières mesurées de nos lots d'apprentissage
 
@@ -6560,4 +6561,27 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 
 - **Ce que cela suggère, à confirmer par d'autres tirages** : avec de vraies matières mesurées, la chaîne échoue en simulation autant que sur la photo (0,73 en moyenne contre 0,71). Pour cette chaussure, l'écart entre simulé et réel serait déjà presque nul. Le manque serait ailleurs : la chaîne ne sait pas séparer quatorze vraies matières, même prises dans la moitié qui a servi à l'apprentissage.
 - **Critère pour conclure, écrit à 05:13 UTC avant les tirages `T3`, `T4`, `T5`, `D2`, `D3`** : si la moyenne des cinq `T` est à moins de 0,08 de la photo (0,63 à 0,79) et que celle des trois `D` reste au-dessus de 0,82, la conclusion tient.
+- **Lecture des autres tirages, 2027-01-02 à 05:49 UTC. Critère manqué.**
+
+  | | tirages | moyenne | matières pures sur 14 |
+  |---|---|---|---|
+  | photo | 0,710 | | 9 |
+  | `T`, vraies matières mesurées | 0,812, 0,645, 0,817, 0,873, 0,807 | **0,791** | 7,6 |
+  | `D`, matières fabriquées | 0,876, 0,669, 0,876 | **0,807** | 10,7 |
+
+- **Ce qui ne tient pas** : que nos matières fabriquées soient nettement plus faciles que les vraies. Le hasard des matières fait varier la note de 0,2 à lui seul. Aucune conclusion sur un seul tirage n'est permise.
+- **Ce qui tient** : même chaussure, mêmes lampes, mêmes poses, des matières tirées au hasard donnent 0,80 en moyenne, et la photo 0,71. **Le passage du simulé au réel coûte environ 0,09 ici. Ce que la chaîne ne sait pas faire en simulation en coûte 0,20.** Même une simulation parfaite ne mènerait pas `sneakers` à 0,98 : il faut d'abord que la chaîne réussisse sur nos propres scènes riches en matières.
+- C'est une réponse chiffrée à l'idée de départ de la mission : rendre le simulé indiscernable du réel ferme le plus petit des deux écarts.
+
+### E268. Un juge simulé aussi difficile que le réel, et sans fin
+
+- **Outil** (`labo/jumeaux/banc.py`) : des chaussures de l'usine, formes et matières mesurées de contrôle (jamais vues à l'apprentissage), au moins huit matières, photographiées avec les 30 lampes et le bruit de MARTINE, et lues par la chaîne comme de vraies photos.
+- **Première lecture, 2027-01-02 à 05:30 UTC**, trois chaussures (11, 13 et 9 matières), huit poses : 0,612, 0,909 et 0,885 pour G, **16 matières pures sur 33**. G5 fait pareil (0,801 contre 0,802). Les douze chaussures scellées de `juge230` en avaient cinq à six chacune, et 83 % de matières pures. Le banc est donc bien plus dur, et il l'est comme `sneakers`.
+- **Usage** : le banc de développement règle, un second lot de graines, jamais lu, confirme. `sneakers` reste une lecture de contrôle.
+
+### E269. Apprendre la somme que la chaîne utilise
+
+- **Constat, trouvé par deux critiques neuves** : la chaîne additionne D1 et P9, mais D1 apprend seul. Il est payé pour répéter P9 là où P9 a raison, pas pour le corriger là où il a tort. E242 va dans ce sens : huit fois plus de scènes améliorent D1 seul, et rien une fois P9 à côté.
+- **Changement** (`labo.apprendre --somme 3.5`) : la perte porte sur la somme des deux cotes, entre cellules et entre régions.
+- **Critère, écrit avant tout apprentissage** : deux bras partis de D1c, mêmes scènes, même graine, même nombre de pas, avec et sans la somme. Retenue si, sur le banc de développement (douze chaussures), l'ARI moyen de la chaîne gagne 0,03 au moins sur le bras témoin, sans perdre 0,02 sur les cinq vrais objets. Confirmée par une seconde graine, puis par des chaussures neuves.
 
