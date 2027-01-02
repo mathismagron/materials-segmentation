@@ -6737,3 +6737,11 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
   4. jugé sur huit vrais objets, chacun pesant pareil, `sneakers` comptée une fois sur huit, et sur le banc
 - **Première marche, la moins chère** : apprendre le seul décalage, un nombre par objet. Si même lui ne passe pas au réel, le reste ne passera pas.
 
+### E276. « Le rendu n'est presque plus en cause » : vrai ailleurs que sur `sneakers` ?
+
+- **Pourquoi** : cette conclusion (E258, E266) tient à `sneakers`, et un peu à `moka_pot`. Le propriétaire demande de s'en méfier. Et E275 montre que `minotaur` est bien plus difficile en photo qu'avec nos matières : on ne sait pas si cela vient du rendu ou des matières.
+- **Essai** : la copie fidèle A, au relevé corrigé (E273), de `minotaur` et de `Shoe`, lue par toute la chaîne G aux mêmes huit poses que la photo déjà lue.
+- **Lecture prévue, écrite à 07:52 UTC avant de lancer.** Deux mesures par objet : la note au meilleur niveau (0,856 et 0,878 en photo) et la part de couples de même matière par cote, comme en E275.
+  - Si A suit la photo, à 0,05 près et avec la même courbe, le rendu est hors de cause et ce sont les matières qui manquent à nos lois.
+  - Si A ressemble à nos matières D1 (0,982 et 0,972), le rendu perd ce qui rend la photo difficile, et la conclusion d'E258 ne vaut que pour `sneakers`.
+
