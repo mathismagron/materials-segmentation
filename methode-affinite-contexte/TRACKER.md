@@ -6832,4 +6832,25 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 - **Lecture avec les bons flashs, 08:58 UTC, D1 sur `minotaur` : critère manqué.** Perte de 0,495 à **0,480**, il fallait passer sous 0,325. Les mesures, elles, s'améliorent : résidu 0,71 à 0,54, confiance 0,61 à 0,83. D1 dit toujours `couche_verte` et `marbre` pareils (+2,0). Les notes de la chaîne suivent.
 - **Un défaut de ma copie, trouvé par un agent neuf** : elle rend le marbre presque mat. À 2,5 à 10 degrés du miroir, 56 à 83 % des cellules du marbre dépassent le reflet d'un isolant ordinaire sur la photo, 0 à 8 % sur la copie. Le reflet de la copie a été réglé avec les lampes fausses : le pic n'était pas là où elle le cherchait. **La copie de `minotaur` était donc trop facile, et E276 doit être relue avec une copie refaite.**
 - **Lecture prévue, écrite à 08:59 UTC avant de la refaire** : copie A de `minotaur`, réglée avec les bons flashs, même chaîne, mêmes poses. Si sa note est à 0,05 près celle de la photo relue, le rendu est hors de cause et il faut changer le contenu des scènes. Si elle reste au-dessus de 0,95, il manque quelque chose au rendu ou à la prise de vue.
+- **Notes de la chaîne G, règle ordinaire, pièces avant les bords, 2027-01-02 à 09:04 UTC.**
+
+  | | anciens flashs | bons flashs | copie A refaite, bons flashs |
+  |---|---|---|---|
+  | `minotaur` | 0,847 | 0,867 | 0,969 |
+  | `buddha` (contrôle, lu une fois) | 0,959 | 0,977 | |
+
+  Critère 1 **manqué** : `minotaur` gagne 0,02, il fallait 0,05. Critère 2 **tenu** : `buddha` ne perd rien. La correction reste, parce qu'elle est juste.
+- **La copie refaite trompe D1 comme la photo.** Même objet, mêmes huit vues, bons flashs des deux côtés :
+
+  | D1 seul | aire | perte | `couche_verte` et `marbre` | `couche_verte` et `bronze` | `bronze` et `marbre` |
+  |---|---|---|---|---|---|
+  | photo | 0,842 | 0,480 | +2,0 | −1,8 | −2,5 |
+  | copie refaite | 0,848 | 0,446 | +2,6 | −2,8 | −3,5 |
+  | ancienne copie, lampes fausses | 0,989 | 0,155 | −1,3 | −3,1 | −5,0 |
+
+- **Ce que j'en conclus** :
+  1. L'écart de D1 décrit en E276 et E277 (0,645 contre 0,991) venait du bogue des flashs, qui avait déréglé la copie. **Les causes que les greffes et les hybrides de `minotaur` semblaient montrer ne valent plus.** Leur partie sur `Shoe` tient, elle n'a pas de flash.
+  2. D1 confond la patine et le marbre parce que leurs reflets réglés se ressemblent vraiment (rugosités de 0,28 et 0,59 contre 0,33 et 0,74, F0 de 0,068 et 0,059). Ce n'est pas un défaut de rendu. Seule P9 peut les séparer.
+  3. **Selon la règle écrite d'avance, il manque quand même quelque chose** : la chaîne fait 0,969 sur la copie et 0,867 sur la photo. Le bronze est mieux séparé sur la copie, d'une unité de cote. Cela va dans le sens d'erreurs d'éclairement ou d'un reflet qui varie, non simulés.
+- **E276 corrigée** : sur `minotaur`, `sneakers` et `moka_pot`, D1 se trompe sur la copie comme sur la photo. `Shoe`, rendue depuis des matières mesurées, reste plus dure que sa copie à un reflet par matière.
 
