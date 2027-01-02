@@ -54,7 +54,7 @@ def police(t):
     return ImageFont.load_default(size=t)
 
 
-def prudents(M, trame=None):
+def prudents(M, trame=None, minimum=MINIMUM, au_plus=60):
     """(groupe de chaque pièce, groupes montrés) : réunion au niveau le plus exigeant, sans l'épreuve du décor."""
     from labo import reunir as R
 
@@ -64,7 +64,7 @@ def prudents(M, trame=None):
     n = M["n"].astype(float)
     u, i = np.unique(g, return_inverse=True)
     aire = np.bincount(i, n) / n.sum()
-    return i, [int(k) for k in np.argsort(-aire) if aire[k] >= MINIMUM]
+    return i, [int(k) for k in np.argsort(-aire) if aire[k] >= minimum][:au_plus]
 
 
 def au_pixel(piece, place, forme):
@@ -122,7 +122,7 @@ def carre(im, y, x, r, t, fond=128):
 
 def planches(a):
     M = torch.load(a.mesures, weights_only=False)
-    g, montres = prudents(M, a.trame)
+    g, montres = prudents(M, a.trame, a.minimum)
     h = np.random.default_rng((255, a.tirage))
     ordre = h.permutation(len(montres))
     numero = {montres[k]: int(n) + 1 for n, k in enumerate(ordre)}
@@ -382,6 +382,7 @@ if __name__ == "__main__":
     q.add_argument("--trame", type=Path)
     q.add_argument("--tirage", type=int, default=0)
     q.add_argument("--sans_matiere", action="store_true")
+    q.add_argument("--minimum", type=float, default=MINIMUM, help="part de la surface sous laquelle un groupe n'est pas montré. 0,001 : presque tout se montre, soixante groupes au plus (E257)")
     q.add_argument("--fiche", type=int, default=0, help="côté en pixels des vignettes d'une fiche par pièce, pour `couples`")
     q = s.add_parser("demander")
     q.add_argument("planches", type=Path, nargs="+")

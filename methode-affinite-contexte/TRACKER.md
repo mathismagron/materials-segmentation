@@ -6093,6 +6093,14 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Commandes de `VULCAN.md`** : planches, réponses et juge essayés tels quels sur la L40S, mêmes notes que mon outil. Jamais sous Slurm.
 - **Votes regardés après coup, sans valeur de preuve.** Le modèle prolongé et Qwen4, ajoutés à nos avis avec le poids 2 : `sneakers` 0,879, vrais objets 0,926 (G5 0,908), OpenIllumination 0,731 (0,663), mais chaussures 0,799 (0,846) et objets sans sens 0,806 (0,888). Tout est ouvert et local, et la perte sur la synthèse interdit de l'adopter.
 
+### E257. Montrer aussi les petites pièces
+
+- **Constat, hors ligne, sur les cartes de la page** : 102 des 200 pièces de `moka_pot` et 77 des 200 de `sneakers` n'ont jamais été montrées au modèle, parce que leur groupe fait moins de 0,4 % de la surface. Elles restent sans avis. Sur la cafetière, l'aluminium resté à part tient en une dizaine de groupes de moins de 2 % chacun. **Mon explication d'E255, un plafond trop bas sur le métal poli, est donc au mieux partielle** : un poids de 4 n'y changeait rien.
+- **Essai** : version `G6s`, la même que G6o, où tout groupe d'au moins 0,1 % de la surface se montre, soixante au plus. Mêmes pièces, même consigne, même poids 2, réponses neuves d'Opus, trois tirages. Rien d'autre ne bouge.
+- **Objets** : `sneakers`, `moka_pot`, `plate`, les cinq d'OpenIllumination, `e01` à `e04`, `s03_croisement`, `s06a_reflets`.
+- **Critère, écrit le 2027-01-02 avant toute lecture** : les trois vrais objets de MARTINE font 0,931 au moins en moyenne (chaîne figée 0,911, plus 0,02), `sneakers` reste à 0,82 au moins, et ni OpenIllumination, ni les chaussures, ni les deux objets sans sens ne perdent plus de 0,02 sur G6o. Seconde graine seulement si cela passe.
+- **Calcul** : une L40S louée de nouveau, 2 h 40 au plus, pour rester sous les 36 heures et les 60 € de la mission.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).
