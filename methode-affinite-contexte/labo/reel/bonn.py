@@ -13,8 +13,10 @@ gardent le même sens.
 
 import json
 import os
+import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
@@ -72,6 +74,17 @@ class SceneLibre(Scene):
         return pile, np.zeros(pile.shape[:3], np.float32)  # aucune saturation dans ces images à grande dynamique
 
 
+def flashs_corriges(objet, poses, lampes, exclues):
+    """E278 : `donnees.bonn2011` pose chaque flash du mauvais côté de son appareil (+x, +y dans un repère où y descend), 80 mm et 9 degrés d'erreur. La bonne place vient de `flashs_bonn2011.json`.
+
+    Le flash 40 de `minotaur` n'a pas d'étalonnage valable à 400 ISO dans le fichier des auteurs : ses pixels sombres sont jusqu'à 3,7 fois trop sombres. Il ne se lit plus. `BONN_FLASHS=ancien` relit comme avant."""
+    table = json.loads((Path(__file__).parent / "flashs_bonn2011.json").read_text()).get(objet)
+    if table is None:
+        return lampes, exclues
+    num = [[int(re.search(r"flash_(\d+)", x).group(1)) for x in p["images"]] for p in poses]
+    return np.array([[table[str(f)] for f in q] for q in num], float), exclues | (np.array(num) == 40 if objet == "minotaur" else False)
+
+
 def charger_libre(dossier):
     contenu = json.loads((dossier / "objet.json").read_text(encoding="utf-8"))
     poses = contenu["poses"]
@@ -94,12 +107,15 @@ def charger_libre(dossier):
         plafond = (facteur / (BLANC * np.array(contenu["gains"])[:, None])).astype(np.float32)
     if "coupe" in contenu:  # juge230 : valeur de fichier d'un pixel coupé, par lampe et par couleur
         plafond = (facteur * np.array(contenu["coupe"], np.float32)).astype(np.float32)
+    lampes, exclues = np.array([p["lumieres"] for p in poses], float), np.zeros((len(poses), n), bool)
+    if dossier.parent.name == "bonn2011" and os.environ.get("BONN_FLASHS") != "ancien":
+        lampes, exclues = flashs_corriges(dossier.name, poses, lampes, exclues)
     nul = float("nan")  # f, cx, cy communs n'existent pas : tout passe par les méthodes
     return SceneLibre(
         nom=dossier.name, R=np.array([p["R"] for p in poses], float), C=np.array([p["C"] for p in poses], float),
         f=nul, cx=nul, cy=nul, largeur=0, hauteur=0,
-        leds={"mu": np.zeros(n), "I0": np.full(n, gain * reference**2)}, exclues=np.zeros((len(poses), n), bool),
+        leds={"mu": np.zeros(n), "I0": np.full(n, gain * reference**2)}, exclues=exclues,
         rayons=lancer_de_rayons(sommets, faces), poses=list(range(len(poses))), centre=centre, dossier=dossier,
         haut=np.array(contenu.get("haut", (0.0, 0.0, 0.0)), float), sol=float(contenu.get("sol", -np.inf)), K=np.array([p["K"] for p in poses], float), tailles=np.array(tailles),
-        lampes=np.array([p["lumieres"] for p in poses], float), images=[[dossier / x for x in p["images"]] for p in poses],
+        lampes=lampes, images=[[dossier / x for x in p["images"]] for p in poses],
         masques=[dossier / p["masque"] for p in poses], facteur=facteur, plafond=plafond, coupe="coupe" in contenu)

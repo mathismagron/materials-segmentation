@@ -66,4 +66,5 @@ def principal():
             print(f"{objet:9s} {k:3d} niveau {niveau:.4f} | total {tot:.3f} | sans la lampe {rob(d1, ok):.3f} | sans le pixel {rob(d2, ok):.3f} | large {rob(gros, plein):.3f} fin {rob(d2 - gros, plein):.3f} | bruit de la photo {rob(br, nv > 0) / 2**0.5:.3f} | décalage {mieux[1:]} gagne {tot - mieux[0]:.3f} | lampes {np.round(g.cpu().numpy()[:: max(1, o.L // 10)], 2)}", flush=True)
 
 
-principal()
+if __name__ == "__main__":
+    principal()

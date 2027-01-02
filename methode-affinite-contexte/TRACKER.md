@@ -6809,4 +6809,24 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 
 - **Selon la règle, aucune composante n'est la cause à elle seule** : il fallait 0,50, la meilleure fait 0,17. Mais chacune, ajoutée seule à la copie propre, abîme D1 : la part fine recrée 0,60 de l'écart, la part large 0,41. Les causes s'additionnent, et D1 est fragile à chacune.
 - **Ce que ces deux essais ne disent pas** : la part large et la part fine mêlent les défauts de l'appareil et de la forme avec de vraies variations du reflet dans la matière. La copie, elle, n'a qu'un reflet par matière annotée.
+- **Photos hybrides, `Shoe`, 08:47 UTC.** Perte de 0,306 sur la photo, 0,210 sur la copie. Retirer la part large comble 0,46, la part fine 0,49, l'erreur par lampe 0,05, la couleur 0,03. Aucune n'atteint seule la règle de 0,50, les deux premières la frôlent.
+- **Précision importante, trouvée par un agent neuf** : la « photo » de `Shoe` n'est pas une photo. `labo.reel.btf2012` la rend depuis les mesures de Bonn, avec nos propres lampes. Elle n'a donc ni erreur de lampe ni erreur d'appareil. Ses variations larges et fines viennent de **la matière mesurée elle-même**. `minotaur` et `Shoe` n'ont pas la même cause, et j'avais tort de les ranger ensemble.
+
+### E278. Les flashs de `minotaur` et de `buddha` étaient du mauvais côté de leur appareil
+
+- **Trouvé par un agent neuf, vérifié par mon propre calcul.** `donnees.bonn2011` pose chaque flash à (+x, +y) du centre de son appareil, dans un repère OpenCV où y descend. Le fichier des auteurs donne le haut de la fenêtre du flash à 3,64 cm et le bas à 3,19 cm : chez eux, y monte. L'erreur vaut 80 mm, environ 9 degrés vus de l'objet.
+- **Mesure, sans aucune vérité** (`labo.jumeaux.lampes_bonn`) : écart entre la photo et un mat pur, un albédo par pixel, douze poses de `minotaur`.
+
+  | place du flash | +x +y (jusqu'ici) | +x −y | −x +y | **−x −y** |
+  |---|---|---|---|---|
+  | écart médian | 0,248 | 0,213 | 0,228 | **0,189** |
+
+  La dernière est la meilleure à **12 poses sur 12**.
+- **Second défaut** : le flash 40 de `minotaur` n'a pas d'étalonnage valable à 400 ISO dans le fichier des auteurs. Il sert dans 9 poses sur 30. L'agent mesure des pixels sombres jusqu'à 3,7 fois trop sombres. Je l'écarte, sans avoir refait cette mesure-là.
+- **Pourquoi la copie ne le montrait pas** : elle est éclairée et relue avec les mêmes lampes fausses. Elle est donc juste avec elle-même, la photo ne l'est pas.
+- **Portée** : toutes les notes de `minotaur` et de `buddha` depuis leur arrivée ont été prises avec ces lampes, pour toutes nos versions. Le défaut est dans `donnees/`, le paquet commun : **à corriger sur `main` par une demande de fusion**, pas depuis cette branche. Ici, `labo.reel.bonn` corrige à la lecture (`flashs_bonn2011.json`). `BONN_FLASHS=ancien` relit comme avant.
+- **Critère, écrit à 08:47 UTC, avant toute lecture avec les bons flashs** :
+  1. `minotaur` : la perte de D1 comble au moins la moitié de l'écart entre l'ancienne lecture et la copie (0,495 et 0,155), donc passe sous 0,325, et la chaîne G gagne au moins 0,05 sur 0,847.
+  2. `buddha`, objet de contrôle, lu une fois avec chaque lecture, mêmes huit poses : la chaîne G ne perd pas plus de 0,02.
+  - Si 1 est manqué, la correction reste, car elle est juste, mais l'écart de `minotaur` n'est pas expliqué.
 
