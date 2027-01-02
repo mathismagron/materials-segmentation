@@ -23,7 +23,9 @@ CLASSES = {
 }
 BORNES = (0.12, 6.0)
 # classe de nos tuiles -> classes mesurées où tirer le reflet
-REFLETS = {"tissu": ("fabric", "fabric", "carpet"), "duveteux": ("felt", "felt", "carpet"), "cuir": ("leather",), "bois": ("wood",), "pierre": ("stone",), "papier": ("wallpaper",)}
+REFLETS = {"tissu": ("fabric", "fabric", "merl-tissu", "carpet"), "duveteux": ("felt", "felt", "carpet"), "cuir": ("leather",), "bois": ("wood", "merl-bois"), "pierre": ("stone", "stone", "merl-pierre"), "papier": ("wallpaper",),
+           "plastique": ("merl-plastique", "merl-plastique", "merl-peinture"), "caoutchouc": ("merl-caoutchouc",), "mousse": ("merl-mousse", "merl-caoutchouc"), "ceramique": ("merl-plastique",)}
+GARDENT_LEUR_POLI = {"plastique", "ceramique", "mousse", "caoutchouc"}  # leur rugosité dit leur finition (brillant, satiné, mat) : on prend la mesure la plus proche, pas une au hasard
 SANS_REFLET = {"daim", "nubuck", "satin", "cuir_verni", "suede"}  # leur duvet ou leur lustre est leur signature, et UBO2014 n'en a pas
 
 
@@ -36,11 +38,14 @@ def mesurees():
     return T
 
 
-def reflet(alea, classe):
-    """Le reflet d'une vraie matière de cette classe, à peine bousculé."""
+def reflet(alea, classe, poli=None):
+    """Le reflet d'une vraie matière de cette classe, à peine bousculé. `poli` : rugosité d'origine, à respecter pour les matières dont elle dit la finition."""
     if classe not in REFLETS:
         return None
-    x = alea.choice(mesurees()[alea.choice(REFLETS[classe])])
+    L = mesurees()[alea.choice(REFLETS[classe])]
+    if classe in GARDENT_LEUR_POLI and poli:
+        L = sorted(L, key=lambda x: abs(math.log(x["r1"] / poli)))[:4]
+    x = alea.choice(L)
     b = lambda s: math.exp(alea.gauss(0, s))
     return {"r": min(1.0, x["r1"] * b(0.08)), "ratio2": max(1.0, x["ratio2"] * b(0.05)), "w2": min(0.95, x["w2"] * b(0.1)), "f0": min(0.9, x["f0"] * b(0.1)), "sigma": min(1.0, x["sigma"] * b(0.1)), "sheen": min(1.0, x["sheen"] * b(0.1)),
             "sheen_r": min(1.0, x["sheen_r"])}
@@ -78,7 +83,7 @@ def caler(desc, graine, geo=None, reflets=True):
             vue = Fiches.lire(tuple(m["tuileA"]), "vue", 0.27)
             if vue > 0.01:
                 m["ampA"] = min(BORNES[1], max(BORNES[0], pente * math.exp(sigma * tirage[0]) / vue))
-        if reflets and not {m.get("sorte"), m.get("nom")} & SANS_REFLET and (x := reflet(a_part, classe)) and not m.get("vernis", 0) > 0.5:
+        if reflets and not {m.get("sorte"), m.get("nom")} & SANS_REFLET and (x := reflet(a_part, classe, m.get("r_ref"))) and not m.get("vernis", 0) > 0.5:
             m |= {"w2": x["w2"], "sigma": x["sigma"], "sheen": x["sheen"], "sheen_r": x["sheen_r"], "reflet_mesure": x}
             if geo is not None:
                 ici = coin == i

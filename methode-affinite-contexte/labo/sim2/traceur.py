@@ -29,8 +29,14 @@ ECART = 1e-3        # mm, départ d'un rayon hors de sa surface
 FLOU_BRILLANT = 0.3  # `blur_glossy` de `rendre.py`
 ECRETAGE = 300.0    # somme RVB au-delà de laquelle une contribution indirecte est bornée. Cycles : 30 (`sample_clamp_indirect` = 10), à remettre pour s'y comparer
 ROULETTE = 20.0     # survie d'un chemin de poids w : w * ROULETTE. À 1, un reflet sur du plastique noir (0,05) passait une fois sur 20, 20 fois trop clair : des points blancs
-N_MAT = 28
-SUR = {k: i for i, k in enumerate(("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond", "sss", "tA", "nA", "cA", "tB", "nB", "cB", "lambert", "tC", "nC", "cC", "verre", "halo_n", "rebond", "ampA"))}
+N_MAT = 40
+SUR = {k: i for i, k in enumerate(("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond", "sss", "tA", "nA", "cA", "tB", "nB", "cB", "lambert", "tC", "nC", "cC", "verre", "halo_n", "rebond", "ampA", "cl0", "cl1", "cl2", "te0", "te1", "te2", "ter", "teb", "phase"))}
+VARIE = ("cl0", "cl1", "cl2", "te0", "te1", "te2", "ter", "teb", "phase")  # variation de couleur d'une même matière (E264) : clarté et teinte à trois échelles, direction de la teinte
+_h = np.random.default_rng(264)
+ONDES = []  # par échelle (1 à 4 mm, 4 à 16, 16 à 64) : huit ondes planes au hasard, fixes
+for _bas in (1.0, 4.0, 16.0):
+    _d = _h.normal(size=(8, 3))
+    ONDES.append((_d / np.linalg.norm(_d, axis=1, keepdims=True) * 2 * PI / np.exp(_h.uniform(math.log(_bas), math.log(4 * _bas), (8, 1))), _h.uniform(0, 2 * PI, (8, 2)), _h.uniform(0.5, 9.5, 8)))
 LONGUEURS = (0.61, 0.54, 0.465)  # micromètres, centres des trois canaux : le halo d'un poli fin diffuse plus le bleu
 
 
@@ -148,7 +154,7 @@ class Scene:
         for i, m in enumerate(mats):
             l = {"metal": m["metal"], "w2": m["w2"], "sigma": min(1.0, m["sigma"]), "sheen": m["sheen"], "sheen_r": m.get("sheen_r", 0.4), "vernis": m["vernis"],
                  "vernis_r": m.get("vernis_r", 0.06), "aniso": m["aniso"] if "tan" in geo else 0.0, "fond": float(m["metal"] and m["fond"] > 0), "sss": m.get("sss_mm", 0.0), "verre": m.get("verre", 0.0),
-                 "halo_n": m.get("halo_n", 0.0), "rebond": m.get("rebond", 0.0), "ampA": m.get("ampA", 1.0)}
+                 "halo_n": m.get("halo_n", 0.0), "rebond": m.get("rebond", 0.0), "ampA": m.get("ampA", 1.0), **{k: m.get(k, 0.0) for k in VARIE}}
             for couche in "ABC":
                 x = self.gpu(tuple(m["tuile" + couche])) if "tuile" + couche in m else paquet_tuile(geo, m, i, couche)
                 if x is not None:
@@ -161,6 +167,7 @@ class Scene:
         self.table = tampon(table)
         self.tuiles = dr.cuda.ad.Float16(torch.cat(tuiles) if tuiles else torch.zeros(8, device="cuda", dtype=torch.float16))
         self.verre, self.rebond = any(m.get("verre") for m in mats), any(m.get("rebond") for m in mats)
+        self.varie = any(m.get("phase") for m in mats)
         self.sss, self.metal = any(m.get("sss_mm") for m in mats), any(m["metal"] for m in mats)
         self.matiere = e[: self.n_objet]
         self.bruyante = torch.tensor([bool(m.get("sss_mm") or m["metal"] or m.get("verre")) for m in mats], device="cuda")
@@ -290,6 +297,17 @@ def surface(sc, tab, prim, b, V, actif, min_pdf, releve=None):
     limiter = lambda r: dr.clip(r * f_r, 0.03, 1)
     f0 = f0 * dr.exp(s[3])
     rho = rho * C3(dr.exp(s[4]), dr.exp(s[5]), dr.exp(s[6]))
+    if "varie" in sc:
+        ph, lum_, tei = par("phase"), F(0), F(0)
+        for j, (K_, a_, m_) in enumerate(ONDES):
+            f_, g_ = F(0), F(0)
+            for k_, p_, z_ in zip(K_, a_, m_):
+                x_ = q.P.x * float(k_[0]) + q.P.y * float(k_[1]) + q.P.z * float(k_[2]) + ph * float(z_)
+                f_ += dr.cos(x_ + float(p_[0]))
+                g_ += dr.cos(1.13 * x_ + float(p_[1]))
+            lum_ += 0.5 * f_ * par(f"cl{j}")  # huit ondes : écart-type 2, ramené à 1
+            tei += 0.5 * g_ * par(f"te{j}")
+        rho = rho * dr.exp(lum_ + tei * C3(par("ter"), -par("ter") - par("teb"), par("teb")))
     if releve is not None:  # E258 : la couleur, la normale et la force du reflet de ce pixel, lues sur une vraie photo
         place, ici = releve[0], actif & releve[1]
         n_ = dr.gather(V3, sc["rel_n"], place, ici)
@@ -666,6 +684,8 @@ def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, 
     buf["roulette"] = dr.opaque(F, ROULETTE)
     if sc.rebond:
         buf["rebond"] = dr.opaque(F, 1.0)
+    if sc.varie:
+        buf["varie"] = dr.opaque(F, 1.0)
     buf["fuite"] = dr.zeros(F, N * 3)
     dr.make_opaque(buf["fuite"])
     cam, cen, pix, vu = tampon(t(R)), tampon(t(C)), tampon(t(pixels)), tampon(vue, U)

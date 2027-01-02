@@ -143,7 +143,7 @@ def nos(a):
         rhos = [x["rho"] for x in V.values() if x["classe"] == classe] or [[0.5, 0.5, 0.5]]  # les couleurs des vraies, pour ne comparer que la matière
         for i in range(a.n):
             m, rho = M.substance(alea, sorte, PIXEL), np.clip(alea.choice(rhos), 0.01, 0.95)
-            x = caler({"mats": [{"metal": 0.0, "substance": m["sur"], "sorte": sorte, "nom": sorte, **({"tuileA": m["A"]} if m["A"] else {})}]}, i)["mats"][0] if a.mesuree else {}
+            x = caler({"mats": [{"metal": 0.0, "substance": m["sur"], "sorte": sorte, "nom": sorte, "r_ref": m["r"], **({"tuileA": m["A"]} if m["A"] else {})}]}, i)["mats"][0] if a.mesuree else {}
             if y := x.get("reflet_mesure"):
                 m = {**m, **y, "f0": [y["f0"]] * 3}
             T[f"{sorte}{i:03d}"] = {"classe": classe, "sorte": sorte, **signature(*photographier(scene_plaque(m, rho, x.get("ampA", 1.0), x.get("rebond", 0.0))))}

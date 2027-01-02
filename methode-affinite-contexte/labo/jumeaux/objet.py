@@ -152,11 +152,12 @@ class Objet:
         tab = torch.zeros(self.K + 1, T.N_MAT, device=DEV)
         for i, m in enumerate(mats):
             P[i, 3], P[i, 4:7], P[i, 7] = m["r1"], t(m["f0"]), m["r2"]
-            for a in ("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "halo_n", "rebond"):
+            for a in ("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "halo_n", "rebond", *T.VARIE):
                 tab[i, T.SUR[a]] = float(m.get(a, {"sheen_r": 0.4, "vernis_r": 0.06}.get(a, 0.0)))
             tab[i, T.SUR["fond"]], tab[i, T.SUR["ampA"]] = float(m["metal"]), float(m.get("ampA", 1.0))
             if "sss_mm" in m:
                 tab[i, T.SUR["sss"]] = float(m["sss_mm"])
+        sc.varie = any(m.get("phase") for m in mats)
         sc.rebond = any(m.get("rebond") for m in mats)
         sc.sss = any(m.get("sss_mm") for m in mats)
         gros, d = [], 0

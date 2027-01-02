@@ -304,7 +304,7 @@ def d_usine(o, pas, graine, mesuree=False):
     if mesuree:
         from labo.sim2.mesuree_loi import caler
 
-        for f, c in zip(F, caler({"mats": [{"metal": m["metal"], "substance": m["sur"], "sorte": m["sorte"], "nom": m["nom"], **({"tuileA": m["A"]} if m["A"] else {})} for m in L]}, graine)["mats"]):
+        for f, c in zip(F, caler({"mats": [{"metal": m["metal"], "substance": m["sur"], "sorte": m["sorte"], "nom": m["nom"], "r_ref": m["r"], **({"tuileA": m["A"]} if m["A"] else {})} for m in L]}, graine)["mats"]):
             f.update({k: c[k] for k in ("rebond", "ampA") if k in c})
             if x := c.get("reflet_mesure"):
                 f.update({"r1": x["r"], "r2": min(1.0, x["r"] * x["ratio2"]), "w2": x["w2"], "f0": np.full(3, x["f0"]), "sigma": x["sigma"], "sheen": x["sheen"], "sheen_r": x["sheen_r"]})
