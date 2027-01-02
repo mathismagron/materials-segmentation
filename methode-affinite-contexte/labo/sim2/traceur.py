@@ -33,10 +33,10 @@ N_MAT = 40
 SUR = {k: i for i, k in enumerate(("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond", "sss", "tA", "nA", "cA", "tB", "nB", "cB", "lambert", "tC", "nC", "cC", "verre", "halo_n", "rebond", "ampA", "cl0", "cl1", "cl2", "te0", "te1", "te2", "ter", "teb", "phase"))}
 VARIE = ("cl0", "cl1", "cl2", "te0", "te1", "te2", "ter", "teb", "phase")  # variation de couleur d'une même matière (E264) : clarté et teinte à trois échelles, direction de la teinte
 _h = np.random.default_rng(264)
-ONDES = []  # par échelle (1 à 4 mm, 4 à 16, 16 à 64) : huit ondes planes au hasard, fixes
-for _bas in (1.0, 4.0, 16.0):
+ONDES = []  # par échelle (0,5 à 2 mm, 2 à 10, 10 à 50) : huit ondes planes au hasard, fixes
+for _bas in (0.5, 2.0, 10.0):
     _d = _h.normal(size=(8, 3))
-    ONDES.append((_d / np.linalg.norm(_d, axis=1, keepdims=True) * 2 * PI / np.exp(_h.uniform(math.log(_bas), math.log(4 * _bas), (8, 1))), _h.uniform(0, 2 * PI, (8, 2)), _h.uniform(0.5, 9.5, 8)))
+    ONDES.append((_d / np.linalg.norm(_d, axis=1, keepdims=True) * 2 * PI / np.exp(_h.uniform(math.log(_bas), math.log(4.5 * _bas), (8, 1))), _h.uniform(0, 2 * PI, (8, 2)), _h.uniform(0.5, 9.5, 8)))
 LONGUEURS = (0.61, 0.54, 0.465)  # micromètres, centres des trois canaux : le halo d'un poli fin diffuse plus le bleu
 
 

@@ -12,9 +12,10 @@ import random
 
 import numpy as np
 
-# Écart-type de la couleur (en logarithme) dans une même matière, aux trois échelles du traceur (1 à 4, 4 à 16, 16 à 64 mm) : clarté, puis teinte. Médiane, et écart-type du logarithme d'une matière à l'autre
-VARIATION = {"tissu": ((0.05, 0.05, 0.06), (0.015, 0.015, 0.02), 0.5), "cuir": ((0.05, 0.06, 0.08), (0.015, 0.02, 0.03), 0.5), "metal": ((0.06, 0.08, 0.12), (0.03, 0.04, 0.06), 0.5), "pierre": ((0.10, 0.12, 0.12), (0.03, 0.04, 0.05), 0.5),
-             "bois": ((0.10, 0.12, 0.12), (0.04, 0.05, 0.05), 0.5), None: ((0.03, 0.04, 0.06), (0.01, 0.015, 0.02), 0.6)}
+# Écart-type de la couleur (en logarithme) dans une même matière, aux trois échelles du traceur (0,5 à 2, 2 à 10, 10 à 50 mm) : clarté, teinte, puis écart-type du logarithme d'une matière à l'autre.
+# Calé sur `moka_pot`, `Shoe` et `minotaur` (`labo.jumeaux.variations`) : ce qui manque à une copie d'usine pour varier autant que la photo. Un même point y montre la même couleur d'une pose à l'autre (accord de 0,4 à 0,9)
+VARIATION = {"tissu": ((0.06, 0.06, 0.07), (0.03, 0.03, 0.04), 0.8), "cuir": ((0.12, 0.13, 0.15), (0.05, 0.06, 0.07), 0.6), "metal": ((0.12, 0.15, 0.20), (0.06, 0.08, 0.10), 0.6), "pierre": ((0.20, 0.25, 0.25), (0.05, 0.07, 0.08), 0.6),
+             "bois": ((0.15, 0.15, 0.15), (0.05, 0.06, 0.06), 0.6), None: ((0.05, 0.06, 0.08), (0.025, 0.03, 0.04), 0.8)}
 ECART_POLI = 0.35  # écart minimal de logarithme de rugosité entre deux lisses que rien d'autre ne distingue
 
 
@@ -77,7 +78,7 @@ def rapprocher(desc, geo, graine, force=1.0):
         if vrai[i] not in par:
             cl, te, s = VARIATION.get("metal" if m.get("metal") else m.get("substance"), VARIATION[None])
             k, t = math.exp(s * alea.gauss(0, 1)), alea.uniform(0, 2 * math.pi)
-            par[vrai[i]] = {**{f"cl{j}": min(0.3, x * k * math.exp(alea.gauss(0, 0.3))) for j, x in enumerate(cl)}, **{f"te{j}": min(0.15, x * k * math.exp(alea.gauss(0, 0.3))) for j, x in enumerate(te)}, "ter": math.cos(t), "teb": math.sin(t),
+            par[vrai[i]] = {**{f"cl{j}": min(0.5, x * k * math.exp(alea.gauss(0, 0.3))) for j, x in enumerate(cl)}, **{f"te{j}": min(0.25, x * k * math.exp(alea.gauss(0, 0.3))) for j, x in enumerate(te)}, "ter": math.cos(t), "teb": math.sin(t),
                             "phase": alea.uniform(1, 50)}
         m |= par[vrai[i]]
     d["loi_voisine"] = notes
