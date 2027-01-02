@@ -6850,7 +6850,11 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 
 - **Ce que j'en conclus** :
   1. L'écart de D1 décrit en E276 et E277 (0,645 contre 0,991) venait du bogue des flashs, qui avait déréglé la copie. **Les causes que les greffes et les hybrides de `minotaur` semblaient montrer ne valent plus.** Leur partie sur `Shoe` tient, elle n'a pas de flash.
-  2. D1 confond la patine et le marbre parce que leurs reflets réglés se ressemblent vraiment (rugosités de 0,28 et 0,59 contre 0,33 et 0,74, F0 de 0,068 et 0,059). Ce n'est pas un défaut de rendu. Seule P9 peut les séparer.
+  2. **Corrigé à 09:10 UTC, après la contradiction d'un agent neuf.** J'avais écrit que D1 confond la patine et le marbre parce que leurs reflets se ressemblent vraiment. Ce n'est pas prouvé. Relue près du miroir (5 degrés), la copie refaite a un marbre environ trois fois trop brillant (5,0 contre 1,7), quand l'ancienne l'avait 2,4 fois trop mat. Les deux copies encadrent la photo, et D1 passe de −1,3 à +2,6. Échouer pareil ne veut pas dire échouer pour la même cause.
   3. **Selon la règle écrite d'avance, il manque quand même quelque chose** : la chaîne fait 0,969 sur la copie et 0,867 sur la photo. Le bronze est mieux séparé sur la copie, d'une unité de cote. Cela va dans le sens d'erreurs d'éclairement ou d'un reflet qui varie, non simulés.
 - **E276 corrigée** : sur `minotaur`, `sneakers` et `moka_pot`, D1 se trompe sur la copie comme sur la photo. `Shoe`, rendue depuis des matières mesurées, reste plus dure que sa copie à un reflet par matière.
+- **Vérifié par la contradiction, avec d'autres moyens que les miens** :
+  - Les flashs : là où l'ancienne place prédit une ombre portée et la nouvelle de la lumière, la photo est sombre dans 0 à 2 % des cas. Dans le cas inverse, elle l'est dans 30 à 66 %. Quatre poses.
+  - Le flash 40 : seul coefficient nul parmi 572 dans le fichier des auteurs. Erreur de ton, pas de gain, de −1,2 sur les pixels sombres à 0 sur les clairs (logarithme).
+  - **Le reflet varie 3 à 4 fois plus à l'intérieur d'une vraie matière que dans une copie à un reflet par matière** : demi-largeur de 0,90 pour la patine et de 1,07 pour le marbre, contre 0,25 et 0,33. Une part est bien attachée à la surface (accord de rang de 0,63 et 0,48 d'une pose à l'autre). Une autre ne l'est pas (0,16 entre deux moitiés des lampes, sur le marbre).
 

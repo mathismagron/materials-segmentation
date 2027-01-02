@@ -41,6 +41,7 @@ class Prise:
     octets: float = None            # photo 8 bits, exposant de sa courbe
     facette: tuple = None           # (mm, degrés) : facettes d'un maillage reconstruit, chacune penchée au hasard
     graine: int = 0
+    erreurs: dict = None            # gains par pose, éclairement lent, décalage commun des lampes (`erreurs.py`, E279)
     notes: dict = field(default_factory=dict)
 
 
@@ -81,6 +82,10 @@ def prise_de(desc, sc, geo):
             v = v + n * (d["maillage_mm"] * np.cos(v @ k.T + h.uniform(0, 2 * math.pi, 12)).sum(1) / math.sqrt(6))[:, None]
         p.v = v.astype(np.float32)
     p.grain_deg = d.get("grain_deg")
+    if e := d.get("erreurs"):
+        p.erreurs = e
+        if e.get("commun_mm"):
+            p.led_pos = (np.array(desc["led_pos"]) if p.led_pos is None else p.led_pos) + np.array(e["commun_mm"])
     if d.get("pannes"):
         p.eteintes = np.zeros((V, L), bool)
         for v_, l in d["pannes"]:
@@ -125,7 +130,7 @@ def eclaires(maille, sources, haut_sol, points, normales, bloc=4_000_000):
     return ok
 
 
-def normales_scan(sc, maille, P, face, deg, graine):
+def normales_scan(sc, maille, P, face, deg, graine, pente=False):
     """Ce que donne un scan fin : la vraie courbure entre les sommets, et un grain de quelques degrés d'un pixel à l'autre (5 à 10 sur `rock` et `moka_pot`)."""
     g = torch.Generator(DEV).manual_seed(graine + 5)
     s = maille.v[maille.f[face]]
@@ -133,6 +138,8 @@ def normales_scan(sc, maille, P, face, deg, graine):
     w = torch.stack([torch.linalg.cross(s[:, (j + 1) % 3] - P, s[:, (j + 2) % 3] - P).norm(dim=1) for j in range(3)], 1)
     n = torch.nn.functional.normalize((n * w[..., None]).sum(1), dim=1)
     plat = maille.normales(face)
+    if pente:  # le maillage donné est déformé : sa pente l'est aussi (E279). Avant, l'extraction recevait ici les normales du vrai
+        n = torch.nn.functional.normalize(n + plat - sc.maillage_objet.normales(face), dim=1)
     n = torch.where((n * plat).sum(1, keepdim=True) < 0.3, plat, n)
     return torch.nn.functional.normalize(n + math.radians(deg) / 1.177 * torch.randn(n.shape, generator=g, device=DEV), dim=1)
 
@@ -211,7 +218,7 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
     face, t = donne.premier(C[0].expand_as(d), d)
     touche = face >= 0
     P = torch.where(touche[:, None], C[0] + d * torch.where(touche, t, 0.0)[:, None], 0.0)
-    N = donne.normales(face.clamp_min(0)) if pr.grain_deg is None else normales_scan(sc, donne, P, face.clamp_min(0), pr.grain_deg, pr.graine)
+    N = donne.normales(face.clamp_min(0)) if pr.grain_deg is None else normales_scan(sc, donne, P, face.clamp_min(0), pr.grain_deg, pr.graine, bool(pr.erreurs) and pr.v is not None)
     if pr.facette:
         N = facettes(P, N, *pr.facette, pr.graine)
     N = torch.where(touche[:, None], N, 0.0)
@@ -224,9 +231,17 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
     a, b = pr.bruit
     g = torch.Generator(DEV).manual_seed(pr.graine)
 
-    def capteur(rad, variance):
-        """De la radiance à la valeur lue, et le drapeau « non saturé »."""
+    champ = None
+    if pr.erreurs:
+        from labo.sim2.erreurs import Champ
+
+        champ, pose = Champ(pr.erreurs, V, L, DEV), torch.as_tensor(vues, device=DEV)
+
+    def capteur(rad, variance, ou, vue):
+        """De la radiance à la valeur lue, et le drapeau « non saturé ». `ou` [n, 3] : le point vu, `vue` [n] : son rang dans `vues`."""
         I = rad * gain * vrai * pr.expo
+        if champ is not None:
+            I = I * torch.exp(champ(ou, pose[vue]))[..., None]
         if a or b:
             I = I + ((a + b * I.clamp_min(0)) * variance * _t(pr.bruit_couleur)).sqrt() * torch.randn(I.shape, generator=g, device=DEV)
         I = I.clamp(max=1.0)
@@ -255,7 +270,7 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
         rad = rad * corriger(pix, torch.zeros(n_px, dtype=torch.long), graine=graine)
     if pr.voile:
         rad = rad + pr.voile * rad.sum(0) / (W * H) * 4  # la lumière parasite vient d'une zone large autour de l'objet, pas du cadre entier
-    mes, sain = capteur(rad, 1.0)
+    mes, sain = capteur(rad, 1.0, P, torch.zeros(n_px, dtype=torch.long, device=DEV))
     ok = eclaires(donne, Lpd[0], haut_sol, P, N) & touche[:, None] & sain
 
     # Cellules : le pixel touché le plus proche du centre du bloc
@@ -308,7 +323,7 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
             if pr.voile:
                 somme = rad.new_zeros(len(vues), L, 3).index_add_(0, vi, rad)
                 rad = rad + (pr.voile * 4 * q * q / (W * H) * somme)[vi]
-            x, s = capteur(rad, 1 / q**2)
+            x, s = capteur(rad, 1 / q**2, pc[ci], vi)
             I, sain = I + x * ((1 - dx - f[:, 0]).abs() * (1 - dy - f[:, 1]).abs())[:, None, None], sain & s
         Ya[ci, vi - 1] = (I / echelle).half()
         okv = eclaires(donne, Lpd[vi], haut_sol, pc[ci], nc[ci]) & sain
