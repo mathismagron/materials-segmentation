@@ -458,6 +458,7 @@ def perte_cadres(sortie, reseau, g, m_max=1500, regions=0.5, comptes=None, secon
             zc = z[b].flatten(1)
             zs.append(zc[:, i].T), es.append(e.flatten()[i])
             if avec:
+                assert second[0][b].shape[1:] == e.shape, (second[0][b].shape, e.shape)
                 sc = second[0][b].flatten(1)
                 ss.append(sc[:, i].T)
             blocs = e.reshape(h, 4, l, 4).permute(0, 2, 1, 3).reshape(h * l, 16)
