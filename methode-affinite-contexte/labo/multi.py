@@ -435,10 +435,11 @@ def _tirer(e, n, g):
     return torch.cat(s)
 
 
-def perte_cadres(sortie, reseau, g, m_max=1500, regions=0.5, comptes=None):
+def perte_cadres(sortie, reseau, g, m_max=1500, regions=0.5, comptes=None, second=None):
     """Entropie sur les paires de cellules d'une même scène, cadres mélangés, puis sur les jetons. Les régions se comparent dans chaque cadre.
 
-    `comptes` : par scène, rien ou une matrice [n, n] entre étiquettes, 0 pour une paire de matières que la perte ignore."""
+    `comptes` : par scène, rien ou une matrice [n, n] entre étiquettes, 0 pour une paire de matières que la perte ignore.
+    `second` (E269) : ([par cadre, la description [d, H, W] d'un autre avis ou rien], son biais). La perte porte alors sur la somme des deux cotes, celle que la chaîne utilise : le réseau n'apprend plus à répéter cet avis, mais à le corriger."""
     z, zj, garde, ordre, cartes, scene = sortie
     S = int(scene.max()) + 1
     total = z.new_zeros((), dtype=torch.float32)
@@ -447,7 +448,8 @@ def perte_cadres(sortie, reseau, g, m_max=1500, regions=0.5, comptes=None):
         ici = torch.nonzero(scene == s)[:, 0].tolist()
         compte = comptes[s] if comptes else None
         poids = lambda e: 1.0 if compte is None else compte[e][:, e]
-        zs, es, js, ej = [], [], [], []
+        zs, es, js, ej, ss = [], [], [], [], []
+        avec = second is not None and all(second[0][b] is not None for b in ici)
         for b in ici:
             e = cartes[b]
             i = _tirer(e, max(150, m_max // 3 // len(ici)), g)
@@ -455,6 +457,9 @@ def perte_cadres(sortie, reseau, g, m_max=1500, regions=0.5, comptes=None):
                 continue
             zc = z[b].flatten(1)
             zs.append(zc[:, i].T), es.append(e.flatten()[i])
+            if avec:
+                sc = second[0][b].flatten(1)
+                ss.append(sc[:, i].T)
             blocs = e.reshape(h, 4, l, 4).permute(0, 2, 1, 3).reshape(h * l, 16)
             vote = torch.where(blocs[:, 5] >= 0, blocs[:, 5], blocs.amax(1))[ordre[b][garde[b]]]
             ok = vote >= 0
@@ -462,10 +467,13 @@ def perte_cadres(sortie, reseau, g, m_max=1500, regions=0.5, comptes=None):
             if regions:
                 j = torch.nonzero(e.flatten() >= 0)[:, 0]
                 pos = torch.stack([j // e.shape[1], j % e.shape[1]], 1).float()
-                total = total + regions / len(ici) * _perte_regions(zc[:, j].T, e.flatten()[j], pos, reseau.biais, g, compte=compte)
+                total = total + regions / len(ici) * _perte_regions(zc[:, j].T, e.flatten()[j], pos, reseau.biais, g, compte=compte, second=(sc[:, j].T, second[1]) if avec else None)
         if not zs:
             continue
-        total = total + _entropie(log_cotes(torch.cat(zs), torch.cat(zs), reseau.biais), torch.cat(es), poids(torch.cat(es)))
+        cotes = log_cotes(torch.cat(zs), torch.cat(zs), reseau.biais)
+        if avec:
+            cotes = cotes + log_cotes(torch.cat(ss), torch.cat(ss), second[1])
+        total = total + _entropie(cotes, torch.cat(es), poids(torch.cat(es)))
         zt, et = torch.cat(js), torch.cat(ej)
         if len(zt) > 2500:
             k = torch.randperm(len(zt), generator=g, device=zt.device)[:2500]

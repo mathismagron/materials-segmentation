@@ -498,7 +498,10 @@ def entrainer(a):
         try:
             with torch.autocast(dev, dtype=torch.bfloat16, enabled=dev == "cuda"):
                 sorties = reseau(cadres, lus)
-            p = perte_cadres((*sorties[:5], torch.as_tensor(scene, device=dev)), reseau, g, regions=a.regions, comptes=comptes)
+            second = None
+            if a.somme:  # la description de P9 telle que le réseau la voit, ramenée à son échelle
+                second = ([c.face[:32] / yeux.ECHELLE if c.face is not None and bool(c.face[yeux.N_YEUX - 1].any()) else None for c in cadres], a.somme)
+            p = perte_cadres((*sorties[:5], torch.as_tensor(scene, device=dev)), reseau, g, regions=a.regions, comptes=comptes, second=second)
             if a.physique:
                 p2, ecart = perte_physique(reseau)
                 suivi.append(torch.stack([p.detach(), ecart if ecart is not None else p.new_tensor(torch.nan)]))
@@ -572,6 +575,7 @@ def options():
     p.add_argument("--teinte", action="store_true", help="la couleur du reflet se permute avec celle de la base")
     p.add_argument("--blanc", type=float, default=0.0, help="écart type d'une erreur de blanc sur la teinte des reflets, par scène")
     p.add_argument("--p_aveugle", type=float, default=0.0, help="part des scènes lues sans la forme : ni cavité, ni normale, ni position")
+    p.add_argument("--somme", type=float, default=0.0, help="E269 : biais de P9 (3.5). La perte porte sur la somme des cotes du réseau et de P9, comme dans la chaîne. 0 : le réseau seul, comme avant")
     p.add_argument("--p_separe", type=float, default=0.0, help="part des scènes à plusieurs cadres dont chaque cadre est lu seul, mais comparé aux autres dans la perte : la réponse ne doit pas dépendre de la pose")
     p.add_argument("--instantanes", type=lambda x: [int(y) for y in x.split(",")], default=[])
     p.add_argument("--photo", type=float, default=0.7)

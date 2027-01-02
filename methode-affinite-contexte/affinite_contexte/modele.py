@@ -269,7 +269,7 @@ def _perte_paires(z, e, biais):
     return _entropie(log_cotes(z, z, biais), e, 1.0)
 
 
-def _perte_regions(z, e, pos, biais, g, germes=24, tirages=48, compte=None):
+def _perte_regions(z, e, pos, biais, g, germes=24, tirages=48, compte=None, second=None):
     """La même entropie, sur la log-cote moyenne entre morceaux purs de surface.
 
     C'est la quantité que la partition compare à zéro pour réunir deux groupes : une petite erreur partagée par toute
@@ -280,7 +280,10 @@ def _perte_regions(z, e, pos, biais, g, germes=24, tirages=48, compte=None):
     proche = (d.argmin(0)[None] == torch.arange(germes, device=e.device)[:, None]) & d.isfinite()
     proche[torch.arange(germes, device=e.device), s] = True
     j = torch.multinomial(proche.float(), tirages, replacement=True, generator=g).flatten()
-    paires = log_cotes(z[j], z[j], biais).clamp(-8, 8).view(germes, tirages, germes, tirages)
+    paires = log_cotes(z[j], z[j], biais).clamp(-8, 8)
+    if second is not None:  # E269 : ce que la chaîne additionne vraiment
+        paires = paires + log_cotes(second[0][j], second[0][j], second[1]).clamp(-8, 8)
+    paires = paires.view(germes, tirages, germes, tirages)
     w = 1 - torch.eye(germes, device=e.device)
     return _entropie(paires.mean((1, 3)), e[s], w if compte is None else w * compte[e[s]][:, e[s]])
 
