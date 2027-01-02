@@ -71,14 +71,14 @@ def principal():
                 u, v = np.triu_indices(len(i), 1)
                 poids = 1 / np.array([len(t[m]) for m in M])[np.searchsorted(M, y)]
                 aire, perte = juger(q[u, v], y[u] == y[v], poids[u] * poids[v])
-                return {"aire": aire, "perte": perte, **{f"{noms.get(m, m)} | {noms.get(k, k)}": float(q[np.ix_(y == m, y == k)].mean()) for m in M for k in M if m <= k}}
+                return {"aire": aire, "perte": perte, **{f"{noms[m]} | {noms[k]}": float(q[np.ix_(y == m, y == k)].mean()) for m in M for k in M if m <= k}}
 
             tout = list(GROUPES)
             cas = {"photo": d, "copie": greffer(d, c, tout)}
             for nom, gs in [*((g, [g]) for g in tout), ("tout le reflet", REFLET), ("relief et texture", ("relief au pixel", "texture")), ("tout sauf les jetons", [g for g in tout if g != "jetons de lampes"])]:
                 cas[f"photo + {nom}"], cas[f"copie - {nom}"] = greffer(d, c, gs), greffer(greffer(d, c, tout), d, gs)
             for m in M:
-                cas[f"photo + tout, sur {noms.get(m, m)}"] = greffer(d, c, tout, e == m)
+                cas[f"photo + tout, sur {noms[m]}"] = greffer(d, c, tout, e == m)
             for nom, x in cas.items():
                 R.setdefault(nom, []).append(lire(x))
         T[o] = {n: {k: float(np.mean([r[k] for r in L if k in r])) for k in L[0]} for n, L in R.items()}

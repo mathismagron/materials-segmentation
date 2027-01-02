@@ -6763,4 +6763,17 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 
 - **Essai** (`labo.jumeaux.greffe`) : photo et copie ont les mêmes cellules. On remplace dans la photo un seul groupe de mesures par celui de la copie, on relit D1, puis on fait l'inverse. Puis toutes les mesures, mais d'une seule matière. Objets : `minotaur`, `Shoe`, et `moka_pot` en témoin, où il n'y a pas d'écart à combler.
 - **Règle de lecture, écrite à 08:03 UTC avant de lancer** : un groupe est la cause s'il comble au moins la moitié de l'écart de perte dans un sens **et** en recrée au moins un tiers dans l'autre. Si aucun groupe seul n'y arrive, je le dis et je regarde les réunions de groupes.
+- **Mesuré entre-temps : l'écart photo et copie n'est pas le même partout** (`labo.jumeaux.residu`, logarithme, lampes qui éclairent bien).
+
+  | | total | après une constante par lampe | part large (moyenne sur 9 pixels) | part fine | bruit de la photo |
+  |---|---|---|---|---|---|
+  | `minotaur`, trois poses | 0,22 à 0,27 | 0,19 à 0,20 | **0,15 à 0,17** | 0,10 | 0,07 |
+  | `Shoe`, deux poses | 0,16 à 0,18 | 0,15 à 0,17 | **0,13 à 0,14** | 0,03 à 0,05 | 0,02 |
+  | `moka_pot`, deux poses | 0,16 | 0,14 | 0,10 | 0,07 | 0,04 |
+  | `rock` | 0,09 | 0,07 | 0,06 | 0,03 | 0,03 |
+  | `plate` | 0,08 | 0,07 | 0,03 | 0,03 | 0,01 |
+
+  Le bruit est trop petit pour expliquer `minotaur`, et aucun décalage d'image n'aide. Certaines lampes y sont fausses de 0,1 à 0,7. Le résidu que lit D1 vaut 0,73 sur cette photo et 0,37 sur sa copie. Nos scènes d'apprentissage vont de 0,26 à 0,67 (10e et 90e centiles de trente scènes) : `minotaur` est au bord de ce que D1 a connu.
+- **Essai causal** (`labo.jumeaux.hybrides`, `relire_d1`) : la vraie photo dont on retire une seule composante de l'écart, puis la copie à qui on en rend une seule. D1 relit chaque version, l'avis de P9 restant celui de la photo. Objets : `minotaur` et `Shoe`.
+- **Règle de lecture, écrite à 08:18 UTC avant de lancer** : une composante est la cause si la retirer comble au moins la moitié de l'écart de perte entre la photo et la copie. La version `gains` corrige les lampes sans aucune copie ni vérité. Si elle aide, elle est utilisable par la méthode, et se jugera alors sur d'autres objets, avec son propre critère.
 
