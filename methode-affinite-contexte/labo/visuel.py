@@ -56,6 +56,9 @@ def juge230(objet):
     return bool(m) and 1 <= int(m[1]) <= 24
 
 
+BANC258 = re.compile(r"b9[5-8]\d{3}")  # E268, `labo/jumeaux/banc.py` : chaussures simulées aux vraies matières mesurées, graines de contrôle 95000 à 98999
+
+
 A_VOIR = ("rock", "lego")  # deux objets de MARTINE sans annotation, lus une fois par la chaîne finale, à l'œil (E221)
 GRIS = 0.5
 COS_BIEN = 0.3     # une lampe est bien orientée pour un pixel au-dessus de ce cosinus
@@ -76,7 +79,7 @@ MODELES = {
 def permettre(objet, preuve_finale=False):
     if objet == FINALE and not preuve_finale:
         raise SystemExit(f"{FINALE} est gardé pour la preuve finale : refusé sans --preuve_finale")
-    if objet not in (*PERMIS, *OPENILLUM, *BANC, *SANS_SENS, *DEV3, *A_VOIR, FINALE) and not juge230(objet):
+    if objet not in (*PERMIS, *OPENILLUM, *BANC, *SANS_SENS, *DEV3, *A_VOIR, FINALE) and not juge230(objet) and not BANC258.fullmatch(objet):
         raise SystemExit(f"objet non permis : {objet} (permis : {', '.join(PERMIS)})")
 
 
