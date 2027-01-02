@@ -95,7 +95,7 @@ def ajuster(Y, V, L, s_pente, efface, metal, tours=900, departs=6):
     plancher = 0.01 * Y.mean((1, 2), keepdim=True)
     for dep in range(departs):
         z = torch.logit(torch.rand(m, 7, generator=g, device=DEV) * 0.6 + 0.2).requires_grad_()
-        r = torch.logit((base * (0.05 if dep % 2 and metal is not None else 0.9)).clamp(0.003, 0.95)).detach().requires_grad_()
+        r = torch.logit((base * torch.where(metal & bool(dep % 2), 0.05, 0.9)[:, None]).clamp(0.003, 0.95)).detach().requires_grad_()
         f = torch.zeros(m, 3, device=DEV, requires_grad=True)
         opt = torch.optim.Adam([{"params": [z, f], "lr": 0.05}, {"params": [r], "lr": 0.03}])
         for k in range(tours):
@@ -105,7 +105,8 @@ def ajuster(Y, V, L, s_pente, efface, metal, tours=900, departs=6):
             q = torch.stack([q[:, 0].exp(), q[:, 1].exp(), q[:, 2], q[:, 3].exp(), q[:, 4], q[:, 5], q[:, 6]], 1)
             y = modele(q, torch.sigmoid(r), V, L, P, efface)
             e = (torch.log(y + plancher) - torch.log(Y.clamp_min(0) + plancher)).abs()
-            perte = e.mean((1, 2))
+            # Un reflet blanc plus fort que celui d'un verre, ou un duvet, doit se payer : sans cela le canal le plus sombre d'un tissu coloré passe tout entier pour du reflet (`labo.jumeaux.blanc`)
+            perte = e.mean((1, 2)) + ~metal * (0.012 * torch.log(q[:, 3] / 0.045) ** 2 + 0.03 * q[:, 5])
             opt.zero_grad(), perte.sum().backward(), opt.step()
         with torch.no_grad():
             b = perte < mieux[0]
@@ -151,7 +152,7 @@ def btf(a):
         Y.append(M)
     classes = [n[:-2] for n in noms]
     K = torch.tensor([np.mean(np.array(R[n]["finesses"]["1"]) / (1 - F[c] * np.array(R[n]["rho"]))) / 1.19 for n, c in zip(noms, classes)], dtype=torch.float32, device=DEV)
-    q, rho, med, moy = ajuster(torch.stack(Y), dd[i[:, 0]], dd[i[:, 1]], K, torch.tensor([F[c] for c in classes], device=DEV), None)
+    q, rho, med, moy = ajuster(torch.stack(Y), dd[i[:, 0]], dd[i[:, 1]], K, torch.tensor([F[c] for c in classes], device=DEV), torch.zeros(len(noms), dtype=torch.bool, device=DEV))
     ecrire(a.sortie, noms, classes, q, rho, med, moy, {"pente": [round(float(x) * 1.414, 3) for x in K]})
 
 
