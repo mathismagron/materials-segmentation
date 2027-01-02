@@ -13,6 +13,7 @@ set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:?}"; module purge; module load python/3.13; source "${VENV_DIR:-$PWD/.venv}/bin/activate"
 export S="${S:-$SCRATCH/affinite-contexte/s}" HF_HUB_OFFLINE=1
 i=${SLURM_ARRAY_TASK_ID:?}; N=(na nb ma mb); LOI_OPTIONS=""
+[ "$i" -ge 2 ] || export GRAIN_ANCIEN=1
 if [ "$i" -ge 2 ]; then LOI_OPTIONS="--mesuree --voisine"; fi
 if [ $((i % 2)) = 0 ]; then LOI_OPTIONS="$LOI_OPTIONS --famille chaussure_vraie"; a=73000; else a=70000; fi
 export LOI_OPTIONS

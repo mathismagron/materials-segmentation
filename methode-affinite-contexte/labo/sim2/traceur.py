@@ -10,6 +10,7 @@ Les matières reprennent le Principled BSDF de Cycles 5.2 (Apache-2.0, https://g
 d'albédo (`tables_cycles.npz`), marche aléatoire sous la surface. Les rayons passent par OptiX, grâce à Mitsuba 3 et Dr.Jit (BSD-3).
 """
 
+import os
 import math
 from pathlib import Path
 
@@ -27,7 +28,7 @@ V4 = mi.Vector4f
 PI = math.pi
 ECART = 1e-3        # mm, départ d'un rayon hors de sa surface
 FLOU_BRILLANT = 0.3  # `blur_glossy` de `rendre.py`
-ENTREE, SOUS = 0.35, 12  # part des rayons qui entrent sous une surface sombre, et rayons en plus là où la lumière entre (`tracer_net`)
+ENTREE, SOUS = (0.0, 3) if os.environ.get("GRAIN_ANCIEN") else (0.35, 12)  # part des rayons qui entrent sous une surface sombre, et rayons en plus là où la lumière entre (`tracer_net`). GRAIN_ANCIEN : le simulateur d'avant E272, pour le comparer
 ECRETAGE = 300.0    # somme RVB au-delà de laquelle une contribution indirecte est bornée. Cycles : 30 (`sample_clamp_indirect` = 10), à remettre pour s'y comparer
 ROULETTE = 20.0     # survie d'un chemin de poids w : w * ROULETTE. À 1, un reflet sur du plastique noir (0,05) passait une fois sur 20, 20 fois trop clair : des points blancs
 N_MAT = 40

@@ -6692,3 +6692,12 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
   1. L'écart photo et copie se répète d'un objet à l'autre pour les mêmes lampes (corrélation de 0,87 à 0,96), toutes presque en face de l'objectif. J'ai cru à un noir mal retiré. Faux : le noir vaut 6, 5, 10 partout, lampe en face ou non.
   2. À contre-jour, la photo est de 0,1 à 0,3 plus claire qu'un mat pur (en logarithme), et la copie encore plus. C'est le duvet réglé des copies qui exagère. Nos lois d'usine, elles, encadrent les vraies matières mates (`labo.jumeaux.contrejour`, 24 tirages par sorte) : tissu de −0,09 à 0,76 pour une cordelette à 0,29. Seul le ballon (−0,18) passe un peu sous le caoutchouc. Rien à changer.
 
+### E274. La preuve utile : l'ancien contre le nouveau simulateur
+
+- **Question** : tout ce qui a été corrigé (matières mesurées, matières voisines, bruit par couleur, grain sous la surface) aide-t-il un réseau à trier les vraies matières ?
+- **Protocole**, écrit le 2027-01-02 à 07:50 UTC, avant toute scène. 500 scènes de chaque loi, mêmes graines (73000 à 73249 pour les chaussures, 70000 à 70249 pour les objets), donc mêmes formes. `na` et `nb` : la loi d'avant, avec l'ancien grain (`GRAIN_ANCIEN=1`). `ma` et `mb` : `--mesuree --voisine`. D1 part du même réseau, `M1`, pas de `D1c` qui a déjà appris l'ancienne loi. Même graine, même nombre de pas, même recette.
+- **Juges** : douze chaussures neuves du banc (E268), puis `sneakers`, `moka_pot`, `plate`, `minotaur`, `buddha`, et trois objets d'OpenIllumination (04, 05, 13). Le réseau remplace D1c dans la chaîne G, rien d'autre ne change. `moka_pot` et `minotaur` ont réglé le simulateur : leur note est donnée à part, et ne compte pas dans la moyenne des vrais objets.
+- **Critère** : le nouveau gagne 0,02 sur le banc **et** 0,02 sur la moyenne des six vrais objets qui comptent. Ensuite seulement, la même chose avec une seconde graine. Entre −0,02 et 0,02 : aucun effet, et je le dis.
+- **Réserve** : le banc est fait par le même simulateur, aux vraies matières mesurées. S'il gagne seul, c'est que la loi se rapproche du banc, pas du réel.
+- **E269 dans la foulée** : le meilleur des deux, appris sur la somme (`--somme 3.5`), mêmes juges, même critère.
+
