@@ -145,7 +145,7 @@ def empreinte_code():
     import hashlib
 
     ici = Path(__file__).parent
-    fichiers = [ici.parent / "mesures2.py"] + [ici / f"{x}.py" for x in ("banque", "chaussures", "debruit", "etats", "habillage", "matieres", "mesurees", "mesurer", "pieces", "mesuree_loi", "contenu", "signatures", "reliefs", "sombre", "stockage", "appareils", "textures", "tissus_axf", "traceur", "tuile", "usine")] + [ici / "chaussures.json", ici / "textures.json", ici / "tables_cycles.npz"]
+    fichiers = [ici.parent / "mesures2.py"] + [ici / f"{x}.py" for x in ("banque", "chaussures", "debruit", "etats", "habillage", "matieres", "mesurees", "mesurer", "pieces", "mesuree_loi", "contenu", "signatures", "reliefs", "sombre", "stockage", "appareils", "textures", "tissus_axf", "traceur", "tuile", "usine")] + [ici / "chaussures.json", ici / "textures.json", ici / "tables_cycles.npz", ici / "matieres_mesurees.json", ici / "signatures_tuiles.json"]
     return hashlib.sha256(b"".join(f.read_bytes().replace(b"\r\n", b"\n") for f in fichiers)).hexdigest()[:12]
 
 
