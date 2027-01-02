@@ -30,7 +30,7 @@ FLOU_BRILLANT = 0.3  # `blur_glossy` de `rendre.py`
 ECRETAGE = 300.0    # somme RVB au-delà de laquelle une contribution indirecte est bornée. Cycles : 30 (`sample_clamp_indirect` = 10), à remettre pour s'y comparer
 ROULETTE = 20.0     # survie d'un chemin de poids w : w * ROULETTE. À 1, un reflet sur du plastique noir (0,05) passait une fois sur 20, 20 fois trop clair : des points blancs
 N_MAT = 28
-SUR = {k: i for i, k in enumerate(("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond", "sss", "tA", "nA", "cA", "tB", "nB", "cB", "lambert", "tC", "nC", "cC", "verre", "halo_n", "rebond"))}
+SUR = {k: i for i, k in enumerate(("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond", "sss", "tA", "nA", "cA", "tB", "nB", "cB", "lambert", "tC", "nC", "cC", "verre", "halo_n", "rebond", "ampA"))}
 LONGUEURS = (0.61, 0.54, 0.465)  # micromètres, centres des trois canaux : le halo d'un poli fin diffuse plus le bleu
 
 
@@ -148,7 +148,7 @@ class Scene:
         for i, m in enumerate(mats):
             l = {"metal": m["metal"], "w2": m["w2"], "sigma": min(1.0, m["sigma"]), "sheen": m["sheen"], "sheen_r": m.get("sheen_r", 0.4), "vernis": m["vernis"],
                  "vernis_r": m.get("vernis_r", 0.06), "aniso": m["aniso"] if "tan" in geo else 0.0, "fond": float(m["metal"] and m["fond"] > 0), "sss": m.get("sss_mm", 0.0), "verre": m.get("verre", 0.0),
-                 "halo_n": m.get("halo_n", 0.0), "rebond": m.get("rebond", 0.0)}
+                 "halo_n": m.get("halo_n", 0.0), "rebond": m.get("rebond", 0.0), "ampA": m.get("ampA", 1.0)}
             for couche in "ABC":
                 x = self.gpu(tuple(m["tuile" + couche])) if "tuile" + couche in m else paquet_tuile(geo, m, i, couche)
                 if x is not None:
@@ -276,6 +276,9 @@ def surface(sc, tab, prim, b, V, actif, min_pdf, releve=None):
         ici = actif & (n > 0.5)
         x = lire_tuile(sc, U(par("t" + couche)), dr.maximum(n, 1), A[2].x * par("c" + couche), A[2].y * par("c" + couche), ici)
         poids = dr.select(ici, F(1) if couche != "B" else masque, 0)
+        if couche == "A" and sc.get("rebond"):
+            amp = par("ampA")
+            x[0], x[1] = x[0] * amp, x[1] * amp
         s = [a + poids * c for a, c in zip(s, x)]
     du = [k[c][2].x - k[0][2].x for c in (1, 2)]
     dv = [k[c][2].y - k[0][2].y for c in (1, 2)]

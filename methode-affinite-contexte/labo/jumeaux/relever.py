@@ -23,7 +23,8 @@ from labo.jumeaux.objet import DEV, Objet, t
 
 FLOU, BRUIT = 0.45, (2e-9, 1e-5)
 # Chaque copie dit d'où viennent la couleur, le relief et le reflet. photo : lu pixel par pixel. uni : une couleur par matière (`unir`). maille : le maillage seul. usine : une matière de nos lois
-VERSIONS = {"A": ("photo", "photo", "regle"), "B": ("photo", "maille", "regle"), "C": ("uni", "photo", "regle"), "D": ("uni", "usine", "usine"), "E": ("photo", "photo", "usine"), "F": ("uni", "usine", "regle")}
+VERSIONS = {"A": ("photo", "photo", "regle"), "B": ("photo", "maille", "regle"), "C": ("uni", "photo", "regle"), "D": ("uni", "usine", "usine"), "E": ("photo", "photo", "usine"), "F": ("uni", "usine", "regle"),
+            "G": ("uni", "mesuree", "mesuree")}  # G : la copie D, avec la loi du relief mesurée sur de vraies matières (E260)
 # Matière annoncée par l'annotation -> sorte de nos lois (`labo.sim2.matieres.SORTES`), premier mot trouvé
 SORTES = (("aluminium", "metal:aluminium"), ("laiton", "metal:laiton"), ("bronze", "metal:bronze"), ("dorure", "metal:or"), ("couche_verte", "pierre_brute"), ("marbre", "pierre_polie"), ("peinture", "laque"), ("bois_laque", "bois_verni"),
           ("bois", "bois_brut"), ("ceramique", "email"), ("plastique_noir", "plastique_satine"), ("film", "plastique_satine"), ("plastique", "plastique_satine"), ("mousse", "mousse"), ("caoutchouc", "caoutchouc"), ("daim", "daim"),
@@ -260,7 +261,7 @@ def unir(o, v, r, n=3):
     return rho, f0
 
 
-def d_usine(o, pas, graine):
+def d_usine(o, pas, graine, mesuree=False):
     """Une matière de nos lois pour chaque matière de l'objet, de la même sorte, deux à deux distinctes comme l'usine l'exige. Rend (fiches pour `Objet.poser`, tuiles)."""
     import random
 
@@ -277,6 +278,11 @@ def d_usine(o, pas, graine):
         L.append(m)
     F = [{"metal": bool(m["metal"]), "r1": m["r"], "r2": min(1.0, m["r"] * m["ratio2"]), "w2": m["w2"], "f0": np.array(m["f0"]), "sigma": min(1.0, m["sigma"]), "sheen": m["sheen"], "sheen_r": m["sheen_r"], "vernis": m["vernis"],
           "vernis_r": m["vernis_r"], "sss_mm": m["sss_mm"], "sorte": m["nom"]} for m in L]
+    if mesuree:
+        from labo.sim2.mesuree_loi import caler
+
+        for f, c in zip(F, caler({"mats": [{"metal": m["metal"], "substance": m["sur"], "sorte": m["sorte"], "nom": m["nom"], **({"tuileA": m["A"]} if m["A"] else {})} for m in L]}, graine)["mats"]):
+            f.update({k: c[k] for k in ("rebond", "ampA") if k in c})
     return F, [m["A"] for m in L]
 
 
@@ -349,8 +355,8 @@ def principal():
     usine = {}
     for n in d:  # « D2 » : la version D, second tirage
         couleur, relief, reflet = VERSIONS[n[0]]
-        F, tuiles = d_usine(o, float(torch.median((V[0]["P"] - t(o.camera(regl[0])[1])).norm(dim=1))) / o.camera(regl[0])[2][0], int(n[1:] or 0)) if "usine" in (relief, reflet) else (None, None)
-        usine[n] = (F if reflet == "usine" else mats, tuiles if relief == "usine" else None)
+        F, tuiles = d_usine(o, float(torch.median((V[0]["P"] - t(o.camera(regl[0])[1])).norm(dim=1))) / o.camera(regl[0])[2][0], int(n[1:] or 0), relief == "mesuree") if relief in ("usine", "mesuree") or reflet == "usine" else (None, None)
+        usine[n] = (F if reflet in ("usine", "mesuree") else mats, tuiles if relief in ("usine", "mesuree") else None)
         if tuiles:
             bilan[f"usine_{n}"] = [[o.noms[i], F[i]["sorte"], tuiles[i], round(float(F[i]["r1"]), 3)] for i in range(o.K)]
     uv = o.coordonnees()
@@ -373,9 +379,9 @@ def principal():
             r = dict(plate if relief == "maille" else base)
             if couleur == "uni":
                 r["rho"], r["f0"] = uni, uni_f0
-            if relief == "usine":
+            if relief in ("usine", "mesuree"):
                 r["n"], r["motif"] = torch.zeros_like(base["n"]), True
-            if reflet == "usine":
+            if reflet in ("usine", "mesuree"):
                 r["f0"] = torch.zeros_like(base["f0"])
             o.poser(usine[n][0], faces, usine[n][1], uv)
             I = torch.cat([capteur(o, o.tracer(k, v["pix"][z:z + 400_000], a.spp, 1000 + k, {x: y[z:z + 400_000] if torch.is_tensor(y) else y for x, y in r.items()}, flou=FLOU), k, 7 * k + z) for z in range(0, len(v["pix"]), 400_000)])
