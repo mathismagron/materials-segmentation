@@ -6408,6 +6408,22 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
   2. Même compte sur `B`, `C` et `D`. La première copie où la part chute nomme le coupable : le relief, le motif de couleur, ou nos matières.
   3. Garde-fou : la copie `A` ne compte que si son erreur médiane sur les lampes de jugement est sous 15 % pour les non-métaux. Sinon la copie est trop mauvaise pour conclure.
 
+- **Résultat, 2027-01-02 à 04:13 UTC. Le rendu est hors de cause, le contenu est à changer.** Huit poses de référence par objet, chaîne G, cotes entre pixels d'une même photo. `G` est la copie `D` avec la loi du relief d'E260. Entre parenthèses, le nombre de couples que la photo confond.
+
+  | Part des couples confondus par la photo que la copie confond aussi | `A` relevé | `B` sans relief | `C` sans motif | `D` nos matières | `G` |
+  |---|---|---|---|---|---|
+  | `sneakers`, P9 (23) | **0,96** | 1,00 | 0,65 | **0,35** | 0,35 |
+  | `sneakers`, D1 (21) | 0,67 | 0,76 | 0,67 | **0,24** | 0,33 |
+  | `sneakers`, P9 entre photos (23) | 1,00 | 1,00 | 0,70 | 0,35 | 0,43 |
+  | `sneakers`, D1 entre photos (19) | 0,79 | 0,79 | 0,74 | 0,32 | 0,42 |
+
+  Sur `moka_pot`, un seul couple est proche du seuil, aluminium et plastique noir. P9 y donne −1,0 sur la photo, puis −1,4, −2,0, −3,1, −3,8 de `A` à `D`. D1 : −2,5, −2,7, −1,9, −3,3, −4,9.
+- **Garde-fou respecté** : sur les lampes qui n'ont rien réglé, la copie `A` se trompe de 8 et 12 % sur `sneakers`, de 12 % sur `moka_pot`.
+- **Critère** : P9 passe (0,96 pour 0,70 demandé). D1 est juste dessous dans la photo (0,67) et dessus entre photos (0,79).
+- **Ce que cela dit** : quand la copie reçoit les vraies couleurs, le vrai relief et un reflet ajusté, nos réseaux y font les mêmes fautes que sur la photo. Quand elle reçoit nos matières, deux fautes sur trois disparaissent. Le relief au pixel compte peu. Le motif de couleur à l'intérieur d'une matière compte beaucoup, puis le reste de nos matières.
+- **Ce que cela ne dit pas** : deux objets, dont un seul avec beaucoup de couples. Et la copie `A` est faite avec les photos qu'elle imite.
+- **Cette mesure devient la boussole** : la part des couples confondus par une copie faite de nos matières doit monter de 0,35 vers 1, sans confondre ce que la photo sépare. Elle ne demande aucun apprentissage. Elle se règle sur `moka_pot`, `minotaur` et `Shoe`, jamais sur `sneakers`.
+
 ### E260. Dans un vrai tissu, le relief s'efface-t-il quand la couleur s'éclaircit ?
 
 - **Pourquoi** : E180 et E182 accusent les rebonds de lumière entre les fils. Nos reliefs ne sont qu'une inclinaison : la couleur n'y change rien. Avant de toucher au traceur, mesurer la loi sur de vraies matières.
