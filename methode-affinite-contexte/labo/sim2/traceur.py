@@ -276,7 +276,7 @@ def surface(sc, tab, prim, b, V, actif, min_pdf, releve=None):
         ici = actif & (n > 0.5)
         x = lire_tuile(sc, U(par("t" + couche)), dr.maximum(n, 1), A[2].x * par("c" + couche), A[2].y * par("c" + couche), ici)
         poids = dr.select(ici, F(1) if couche != "B" else masque, 0)
-        if couche == "A" and sc.get("rebond"):
+        if couche == "A" and "rebond" in sc:
             amp = par("ampA")
             x[0], x[1] = x[0] * amp, x[1] * amp
         s = [a + poids * c for a, c in zip(s, x)]
@@ -296,7 +296,7 @@ def surface(sc, tab, prim, b, V, actif, min_pdf, releve=None):
         lue = ici & (dr.squared_norm(n_) > 0.25)
         q.Nd = dr.select(lue, dr.normalize(n_), q.Nd)
         q.Nb, q.pente = dr.select(lue, q.Nd, q.Nb), dr.select(lue, V3(0), q.pente)  # un relief lu sur une photo est déjà effacé
-        motif = C3(dr.exp(s[4]), dr.exp(s[5]), dr.exp(s[6])) if sc.get("rel_motif") else C3(1)  # une matière d'usine garde le motif de sa tuile
+        motif = C3(dr.exp(s[4]), dr.exp(s[5]), dr.exp(s[6])) if "rel_motif" in sc else C3(1)  # une matière d'usine garde le motif de sa tuile
         rho = dr.select(ici, dr.gather(C3, sc["rel_rho"], place, ici) * motif, rho)
         f0 = f0 * dr.select(ici, dr.exp(dr.gather(F, sc["rel_f0"], place, ici)), 1)
     q.N = valide(q.Ng, V, q.Nd)
@@ -406,7 +406,7 @@ def eclairer(sc, tab, q, L, pdfs=None):
     ombre = dr.select(nsl * dr.dot(q.Ns, q.Nd) * nld < 0, 0, ombre)  # avant que `nld` ne devienne une couleur
     lambert = dr.maximum(dr.dot(q.Nd, L), 0) / PI
     # Diffus
-    if sc.get("rebond"):
+    if "rebond" in sc:
         nld = C3(*(dr.maximum(dr.dot(dr.normalize(q.Nb - q.efface[i] * q.pente), L), 0) for i in range(3)))
     diffus = q.rho * _eon(nld, nvd, dr.dot(L, q.V), q.sigma, q.rho) * dr.lerp(q.wd1, q.wd2, q.w2) * dr.select(q.sss > 0, 0, 1)
     diffus += dr.select(q.fond > 0, q.rho * lambert, 0)
