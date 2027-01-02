@@ -144,6 +144,8 @@ def nos(a):
         for i in range(a.n):
             m, rho = M.substance(alea, sorte, PIXEL), np.clip(alea.choice(rhos), 0.01, 0.95)
             x = caler({"mats": [{"metal": 0.0, "substance": m["sur"], "sorte": sorte, "nom": sorte, **({"tuileA": m["A"]} if m["A"] else {})}]}, i)["mats"][0] if a.mesuree else {}
+            if y := x.get("reflet_mesure"):
+                m = {**m, **y, "f0": [y["f0"]] * 3}
             T[f"{sorte}{i:03d}"] = {"classe": classe, "sorte": sorte, **signature(*photographier(scene_plaque(m, rho, x.get("ampA", 1.0), x.get("rebond", 0.0))))}
         print(sorte, flush=True)
     a.sortie.write_text(json.dumps(T))

@@ -226,7 +226,7 @@ def principal(a):
                 j.write(json.dumps({"n": n, "echec": geo.strip().splitlines()[-1]}) + "\n")
                 continue
             if a.mesuree:
-                desc = caler(desc, n)
+                desc, geo = caler(desc, n, geo)
             t = time.time()
             for essai in range(3):  # la carte est parfois partagée : on retente, après une attente si sa mémoire est pleine
                 taches, sc2, desc2 = [], None, {"appareil": None, "I0": []}
