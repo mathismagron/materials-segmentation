@@ -6744,4 +6744,23 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 - **Lecture prévue, écrite à 07:52 UTC avant de lancer.** Deux mesures par objet : la note au meilleur niveau (0,856 et 0,878 en photo) et la part de couples de même matière par cote, comme en E275.
   - Si A suit la photo, à 0,05 près et avec la même courbe, le rendu est hors de cause et ce sont les matières qui manquent à nos lois.
   - Si A ressemble à nos matières D1 (0,982 et 0,972), le rendu perd ce qui rend la photo difficile, et la conclusion d'E258 ne vaut que pour `sneakers`.
+- **Lecture, 2027-01-02 à 08:00 UTC : non, la conclusion ne valait que pour `sneakers`.** Chaîne G, mêmes huit poses.
+
+  | | photo | copie fidèle A | nos matières D1 et D2 |
+  |---|---|---|---|
+  | `minotaur`, règle de la chaîne | **0,847** | **0,974** | 0,970 et 0,952 |
+  | `minotaur`, meilleur niveau | 0,863 | 0,979 | 0,985 et 0,963 |
+  | `Shoe`, règle de la chaîne | **0,822** | **0,930** | 0,961 et 0,964 |
+  | `Shoe`, meilleur niveau | 0,886 | 0,933 | 0,973 et 0,967 |
+  | `sneakers`, règle de la chaîne (E270) | 0,742 | 0,776 | 0,845, trois tirages |
+
+  La copie fidèle perd ce qui rend ces deux photos difficiles.
+- **C'est D1, pas P9.** Aire entre couples de pièces pures, photo puis copie A. `minotaur` : D1 **0,645 puis 0,991**, P9 0,969 puis 0,967. `Shoe` : D1 0,911 puis 0,954, P9 0,950 puis 0,928. `sneakers` : D1 0,843 puis 0,825. `moka_pot` : 0,985 puis 0,981. Sur `minotaur`, tout tient à un couple, `couche_verte` et `marbre` : D1 les dit pareils sur la photo (+1,2), différents sur la copie (−2,3).
+- **Ma formule « le rendu n'est presque plus en cause » est donc retirée.** Elle reste vraie pour P9, sur quatre objets. Pour D1, elle est fausse sur deux objets sur quatre.
+- **Limite** : ces deux objets viennent du même dispositif, celui de Bonn. L'appareil peut compter autant que la matière.
+
+### E277. Quelle mesure trompe D1 sur la photo, et pas sur la copie ?
+
+- **Essai** (`labo.jumeaux.greffe`) : photo et copie ont les mêmes cellules. On remplace dans la photo un seul groupe de mesures par celui de la copie, on relit D1, puis on fait l'inverse. Puis toutes les mesures, mais d'une seule matière. Objets : `minotaur`, `Shoe`, et `moka_pot` en témoin, où il n'y a pas d'écart à combler.
+- **Règle de lecture, écrite à 08:03 UTC avant de lancer** : un groupe est la cause s'il comble au moins la moitié de l'écart de perte dans un sens **et** en recrée au moins un tiers dans l'autre. Si aucun groupe seul n'y arrive, je le dis et je regarde les réunions de groupes.
 
