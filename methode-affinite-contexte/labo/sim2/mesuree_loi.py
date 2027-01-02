@@ -17,7 +17,7 @@ import numpy as np
 
 # substance des tuiles : (pente médiane vue à 0,27 mm, écart-type du logarithme, f moyen). Médianes et quarts mesurés par `labo.jumeaux.rebonds`. Les lignes « supposé » n'ont pas de mesure
 CLASSES = {
-    "tissu": (0.36, 0.45, 0.70), "duveteux": (0.27, 0.25, 0.35), "cuir": (0.33, 0.35, 0.70), "bois": (0.07, 0.30, 0.46), "pierre": (0.14, 0.45, 0.34), "papier": (0.18, 0.25, 0.58),
+    "tissu": (0.36, 0.45, 0.70), "duveteux": (0.27, 0.25, 0.35), "cuir": (0.25, 0.35, 0.70), "bois": (0.07, 0.30, 0.46), "pierre": (0.14, 0.45, 0.34), "papier": (0.18, 0.25, 0.58),
     "ceramique": (None, 0, 0.34),  # supposé : f de la pierre
     "mousse": (None, 0, 0.55), "caoutchouc": (None, 0, 0.45), "plastique": (None, 0, 0.45),  # supposé : force gardée, effacement entre pierre et tissu
 }
@@ -79,5 +79,8 @@ def caler(desc, graine, geo=None, reflets=True):
                 geo["r1"][ici] = np.clip(geo["r1"][ici] * k, 0.03, 1)
                 geo["r2"][ici] = np.clip(geo["r1"][ici] * x["ratio2"], 0.03, 1)
                 geo["f0"][ici] = np.clip(geo["f0"][ici] * x["f0"] / max(float(np.mean(m["f0_ref"])), 1e-3), 0.005, 0.95)
+    if d.get("prise"):  # le bruit par couleur de MARTINE, plus ou moins marqué d'un appareil à l'autre
+        k = alea.uniform(0, 1.2)
+        d["prise"] = {**d["prise"], "bruit_couleur": [round(x**k, 3) for x in (1.93, 0.58, 0.89)]}
     d["loi_mesuree"] = True
     return d if geo is None else (d, geo)

@@ -6472,7 +6472,7 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 - **Principe** (`labo.jumeaux.ajuster`) : les sept nombres de notre modèle de reflet, ajustés sur la réflectance moyenne de chacune des 84 matières d'UBO2014. Le relief mesuré en E260 est mis à part, pour ne pas le compter deux fois. Une matière simulée tire ensuite son reflet parmi les vraies de sa classe, à peine bousculé (`labo.sim2.mesuree_loi`, option `--mesuree` de `produire`).
 - **Un premier ajustement était faux, et rejeté avant usage** : il donnait à un tissu bleu un reflet blanc de 0,66. Tout le canal le plus sombre passait pour du reflet, donc un tissu noir serait devenu gris.
 - **Le contrôle qui l'a montré** (`labo.jumeaux.blanc`, 2027-01-02 à 03:54 UTC) : le surplus près du miroir est-il blanc, ou suit-il la couleur du canal ? Sur les tissus, feutres, tapis et pierres, presque rien n'est blanc (0,00 à 0,02). Sur les cuirs (0,50) et les bois (0,22), le reflet blanc est réel et large.
-- **Second ajustement**, où un reflet plus fort que celui d'un verre doit se payer : F0 de 0,05 à 0,10, erreur médiane de 7 à 16 %. Banc des plaques, 04:03 UTC, médianes, vraies, puis nos lois d'avant, puis les nouvelles :
+- **Second ajustement**, où un reflet plus fort que celui d'un verre doit se payer : F0 de 0,05 à 0,10 partout, sauf les cuirs (0,18), erreur médiane de 7 à 16 %. Banc des plaques, 04:03 UTC, médianes, vraies, puis nos lois d'avant, puis les nouvelles :
 
   | | moins de 5 degrés | 10 à 15 degrés | 15 à 20 degrés | relief visible |
   |---|---|---|---|---|

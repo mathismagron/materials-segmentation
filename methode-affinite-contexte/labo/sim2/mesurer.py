@@ -28,6 +28,7 @@ class Prise:
     gain: np.ndarray = None         # [L] ou [L, 3] facteur vrai de chaque LED, inconnu de la calibration
     teinte: np.ndarray = None       # [3] erreur de blanc
     bruit: tuple = (0.0, 0.0)       # variance = a + b I, comme le capteur de MARTINE
+    bruit_couleur: tuple = (1.0, 1.0, 1.0)  # facteur de cette variance par couleur : le rouge de MARTINE est trois à quatre fois plus bruité que le vert (E263)
     flou: float = 0.0               # écart-type en pixels
     voile: float = 0.0              # part de l'image entière qui s'ajoute partout
     R: np.ndarray = None            # [V, 3, 3] caméras données, si elles diffèrent des vraies
@@ -47,7 +48,7 @@ def prise_de(desc, sc, geo):
     """La prise de vue imparfaite décrite par l'usine (`usine.prise_de_vue`)."""
     d = desc.get("prise") or {}
     h = np.random.default_rng(d.get("graine", 0))
-    p = Prise(bruit=tuple(d.get("bruit", (0, 0))), flou=d.get("flou", 0.0), voile=d.get("voile", 0.0), graine=d.get("graine", 0), gain=d.get("gain"), teinte=d.get("teinte"),
+    p = Prise(bruit=tuple(d.get("bruit", (0, 0))), bruit_couleur=tuple(d.get("bruit_couleur", (1.0, 1.0, 1.0))), flou=d.get("flou", 0.0), voile=d.get("voile", 0.0), graine=d.get("graine", 0), gain=d.get("gain"), teinte=d.get("teinte"),
               expo=d.get("expo", 1.0), octets=d.get("octets"), facette=(d["facette_mm"], d["facette_deg"]) if d.get("facette_mm") else None)
     R, V, L = np.array(desc["R"]), len(desc["C"]), len(desc["I0"])
     if d.get("recalage_px"):
@@ -227,7 +228,7 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
         """De la radiance à la valeur lue, et le drapeau « non saturé »."""
         I = rad * gain * vrai * pr.expo
         if a or b:
-            I = I + ((a + b * I.clamp_min(0)) * variance).sqrt() * torch.randn(I.shape, generator=g, device=DEV)
+            I = I + ((a + b * I.clamp_min(0)) * variance * _t(pr.bruit_couleur)).sqrt() * torch.randn(I.shape, generator=g, device=DEV)
         I = I.clamp(max=1.0)
         if pr.octets:
             I = (torch.round(I.clamp_min(0) ** (1 / pr.octets) * 255) / 255) ** pr.octets
