@@ -6469,6 +6469,17 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 - **Témoin** : les mêmes photos coupées en deux moitiés de poses, trois tirages. Il doit rester entre 0,45 et 0,55, sinon le juge triche.
 - **But** : 0,5 d'aire par famille sur les objets de contrôle. **Étape franchie**, écrit avant la première lecture : sous 0,65 pour une famille. Chaque correction du simulateur se juge sur les objets de réglage, puis se confirme une fois sur ceux de contrôle.
 - **Réserve** : un juge à 0,5 ne prouve pas que la segmentation se transfère, et un juge à 0,9 ne l'interdit pas. Il dit où regarder. La preuve reste la note sur le réel.
+- **Premier et second tours, 2027-01-02, copie fidèle (photo, relief photo, reflet réglé), objets de réglage.** Un score sous 0,5 n'est pas une réussite : le juge voit la différence, mais dans l'autre sens que sur les autres objets. La moyenne est donc celle des écarts à 0,5, ajoutés à 0,5. Ainsi compté, le témoin vaut 0,51 à 0,54.
+
+  | | mesures | relief | pixels | avis de P9 | petit réseau |
+  |---|---|---|---|---|---|
+  | huit objets, premier tour | 0,82 | 0,80 | 0,80 | 0,70 | 0,61 |
+  | dont les trois d'OpenIllumination | 1,00 | 0,91 | 0,95 | 0,77 | 0,70 |
+  | cinq objets, appareils de MARTINE et de Bonn, avant | 0,73 | 0,73 | 0,71 | 0,62 | 0,52 |
+  | les mêmes, reflet plus large permis (F0 jusqu'à 0,30) | 0,74 | 0,76 | 0,71 | 0,64 | 0,56 |
+
+- **Ce que cela dit** : le petit réseau qui regarde les images ne distingue presque plus la copie, sur les appareils de MARTINE et de Bonn. Les mesures et le relief la trahissent encore. **Élargir le reflet n'a rien amélioré** : `plate` est passée de trop peu (0,88) à trop (0,27), `minotaur` a empiré. L'appareil d'OpenIllumination n'est pas bien copié du tout, sa chaîne photographique reste à modéliser.
+- Une première lecture de ce tableau, moyenne brute, donnait 0,73 puis 0,64 pour les mesures et semblait un progrès. Elle venait du 0,27 de `plate` qui compensait les autres.
 
 - **Corrigé le 2027-01-02 à 04:37 UTC, après une critique neuve. Deux phrases de cette fiche sont fausses.**
   1. « L'effet est encore plus net sur le cuir » : non. Un reflet blanc pèse plus dans le canal sombre, et imite l'effacement. Reflet, relief et effacement ajustés ensemble, `f` vaut 0,80 pour les tapis, **0,50 pour les tissus**, 0,50 pour les papiers, 0,35 pour les pierres, 0,10 pour les bois, **0,05 pour les cuirs** et 0 pour les feutres.
@@ -6607,7 +6618,7 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
   2. Douze chaussures neuves du banc : +0,05 au moins.
   3. Les autres objets de développement (`dev2`, `dev3`, OpenIllumination, `juge230` ouvert) : pas plus de 0,02 perdu en moyenne.
 
-- **Lecture du critère 1 d'E270, 2027-01-02 à 06:42 UTC : manqué, règle rejetée.** En photo, `Shoe` passe de 0,815 à 0,694 et le plus gros groupe de `plate` de 0,96 à 0,78. `minotaur` monte un peu (0,841 à 0,864). C'est ce qu'E118 avait déjà vu : un seuil sévère convient aux objets riches et coupe les autres.
+- **Lecture du critère 1 d'E270, 2027-01-02 vers 06:38 UTC : manqué, règle rejetée.** En photo, `Shoe` passe de 0,815 à 0,694 et le plus gros groupe de `plate` de 0,96 à 0,78. `minotaur` monte un peu (0,841 à 0,864). C'est ce qu'E118 avait déjà vu : un seuil sévère convient aux objets riches et coupe les autres.
 
 ### E271. La chance a priori : ce que la réunion oubliait
 
@@ -6622,7 +6633,19 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 
   Vraies photos : `moka_pot` 0,855 à 0,947, `minotaur` 0,841 à 0,955, `plate` 0,955 à 0,994, `sneakers` 0,743 à 0,882, mais `Shoe` 0,815 à 0,683.
 - **Ce n'est pas une preuve** : tous ces objets ont servi à choisir la règle ou à en avoir l'idée. Ces notes sont sur les pièces, avant les bords.
-- **Critère, écrit le 2027-01-02 à 06:52 UTC, règle figée, avant toute lecture d'un autre objet** :
+- **Critère, écrit le 2027-01-02 à 06:41 UTC, règle figée, avant toute lecture d'un autre objet** :
   1. Objets jamais regardés avec cette règle (`dev2`, `dev3`, OpenIllumination, chaussures ouvertes de `juge230`), mêmes avis, seule la règle change : la moyenne ne perd rien (au moins −0,005), et les objets à huit matières ou plus gagnent.
   2. Douze chaussures neuves du banc : +0,05 au moins.
   3. De bout en bout, les cinq vrais objets de développement gagnent 0,02 au moins sur G5.
+
+- **Première vérification du principe, sans carte, 2027-01-02 à 06:43 UTC : négative.** Onze objets de `dev2`, avis gardés de la chaîne figée `chaine_p9zq`, pièces de cette chaîne. Son échelle n'est pas celle de D1c et P9v, donc le seuil est réglé de nouveau, chaque objet laissé de côté à son tour. Ce n'est pas le critère 1, qui demande les avis de la chaîne G.
+
+  | | au mieux sur les onze | objet laissé de côté |
+  |---|---|---|
+  | règle d'E239, telle quelle | | 0,878 |
+  | un seul niveau fixe | 0,902 | 0,865 |
+  | écart, sans chance | 0,859 | 0,796 |
+  | écart et chance 0,5 | 0,859 | 0,801 |
+  | meilleur niveau de chaque objet | 0,956 | |
+
+  La chance a priori n'apporte rien ici, et retirer la cote interne fait perdre. Le gain d'E271 peut donc venir des huit objets qui l'ont réglée. Le niveau de coupe coûte bien, là aussi, près de 0,08. Le critère 1 reste à lire, mais je n'adopte rien avant.
