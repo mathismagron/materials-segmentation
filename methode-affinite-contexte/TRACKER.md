@@ -6512,3 +6512,38 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 - **Ce que cela ne prouve pas** : les matières jugées ici sont celles qui ont servi à l'ajustement. Le banc dit que la loi est fidèle à ces mesures, pas qu'un réseau y gagne.
 - **Le bruit du capteur** (`labo.jumeaux.bruit`, 04:01 UTC, `moka_pot` et `rock`) : le rouge de MARTINE est trois à quatre fois plus bruité que le vert en variance (4e-5, 1,2e-5 et 1,9e-5 par unité de signal). Nos rendus donnent le même bruit aux trois couleurs.
 
+### E264. De combien une même matière varie-t-elle d'un point à l'autre ?
+
+- **Outil** (`labo.jumeaux.variations`) : le même relevé lit la couleur de chaque point sur la photo, puis sur une copie faite de nos matières. On compare la variation entre deux points d'une même matière, de 1 à 64 pixels, sur `moka_pot`, `Shoe` et `minotaur`.
+- **Doute levé d'abord** : cette variation pourrait n'être qu'une erreur du relevé. Un même point de surface, vu de deux poses, montre pourtant la même couleur : accord de 0,36 à 0,89 selon la matière pour la clarté, sauf sur la doublure de `Shoe` (0,03), au fond de la chaussure. C'est donc surtout la surface.
+- **Lecture, 2027-01-02 à 04:47 UTC.** À 1 et 4 pixels, la clarté varie de 0,19 et 0,25 sur l'aluminium vrai contre 0,13 et 0,24 dans la copie, de 0,19 et 0,41 contre 0,10 et 0,25 sur le similicuir, de 0,23 et 0,52 contre 0,04 et 0,11 sur les paillettes, de 0,21 et 0,53 contre 0,01 et 0,02 sur le marbre. La maille fait pareil des deux côtés, le caoutchouc varie moins en vrai.
+- **Décision** : le traceur sait maintenant faire varier la couleur d'une même matière à trois échelles, en clarté et en teinte (`contenu.VARIATION`, option `--voisine`).
+
+### E265. Nos scènes d'apprentissage sont-elles trop faciles ?
+
+- **Outil** (`labo.jumeaux.difficulte`) : par photo et par couple de matières, la cote moyenne de P9. Le même calcul sur nos scènes et sur les vrais objets.
+- **Lecture, 2027-01-02 à 04:49 UTC.** Trente chaussures de la loi d'apprentissage `v4+vrais`, aux graines jamais apprises par P9, contre les vrais objets :
+
+  | | couples confondus (au-dessus de −1) | cote médiane entre matières | au sein d'une matière | aire |
+  |---|---|---|---|---|
+  | nos chaussures, loi d'apprentissage | 0,21 | −2,9 | +2,4 | 0,968 |
+  | `sneakers` | 0,24 | −2,5 | +2,3 | 0,975 |
+  | `moka_pot` | 0,17 | −5,0 | +2,0 | 0,971 |
+  | `Shoe` | 0,20 | −2,7 | +1,9 | 0,951 |
+  | `minotaur` | 0,54 | −1,0 | +2,3 | 0,956 |
+
+- **Ce que cela dit** : dans une même photo, la loi actuelle est déjà aussi difficile que le réel pour P9, sauf face à `minotaur`. L'écart de 6 à 8 contre 2 à 4 relevé en E237 ne se retrouve pas avec ce calcul. La copie `D` d'E258, faite de matières nues, était un mauvais modèle de nos scènes d'apprentissage.
+- Les lois `--mesuree` et `--voisine` n'y changent rien (0,22 et 0,22) : presque toutes les étoffes de ces chaussures sont déjà de vraies matières mesurées, que ces lois ne touchent pas.
+
+### E266. De bout en bout : la chaîne sur la photo, puis sur ses copies
+
+- **Question** : l'écart sur les couples se retrouve-t-il sur les cartes ? Et si `sneakers` était difficile pour son seul nombre de matières, 14 au lieu de 5 ?
+- **Lecture, 2027-01-02 à 04:51 UTC**, chaîne G, huit poses, toute la chaussure :
+
+  | | photo | `A` relevé | `B` sans relief | `C` sans motif | `D` nos matières | `G` et loi du relief |
+  |---|---|---|---|---|---|---|
+  | `sneakers` | **0,710** (9 pures sur 14) | **0,746** (9) | 0,721 (7) | 0,752 (10) | **0,876** (12) | **0,915** (13) |
+  | `moka_pot` | 0,804 (2 sur 3) | 0,857 (3) | 0,885 (3) | 0,930 (3) | 0,951 (2) | 0,940 (2) |
+
+- **La copie fidèle fait la même note que la photo, à 0,036 près. La copie aux matières d'usine fait 0,17 à 0,20 de mieux, avec la même forme et le même nombre de matières.** Ni le nombre de matières, ni la forme, ni les lampes, ni l'appareil n'expliquent donc l'échec.
+
