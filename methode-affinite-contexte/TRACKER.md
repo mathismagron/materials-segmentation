@@ -6667,3 +6667,28 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
 - **Ce n'est pas le grain des autres matières** : 0,005 à 0,02, sous celui de l'appareil.
 - **Défaut du relevé, pas du simulateur** : sur les matières sombres et lisses (plastique noir, similicuir argenté), la copie fidèle a deux fois trop de détail, car la normale lue pixel par pixel prend le grain de la photo. C'est une des raisons pour lesquelles le juge reconnaît encore la copie A.
 - **Reste ouvert** : près du reflet, le détail de certaines vraies matières double (`couche_verte` 0,12 à 0,27). Nos copies ne le rendent pas (0,09). Un seul tirage, à confirmer.
+
+### E273. L'épreuve à l'aveugle, et ce qu'elle a montré
+
+- **Épreuve** (`labo.jumeaux.aveugle`, 2027-01-02, 07:25 UTC) : dix-huit couples photo et copie, même endroit, deux lampes, ordre tiré au hasard. Deux agents neufs, qui n'ont vu que les images, disent où est la photo. Six objets de réglage, aucun de Bonn.
+
+  | copie | bonnes réponses | ce qui la trahit |
+  |---|---|---|
+  | fidèle (A), `rock` | 3 sur 4, sûreté de 52 à 58 sur 100 | presque rien |
+  | fidèle (A), les cinq autres objets | 14 sur 14 | pixels noirs isolés sur ce qui brille, reflets trop forts sur les facettes, déchirures sur le ballon |
+  | matières d'usine (D), six objets | 18 sur 18 | couleur réduite à quelques aplats, relief fin absent ou générique |
+
+- **Lecture honnête** : hors de la pierre, aucune copie ne trompe un oeil attentif. Pour la copie D, c'est attendu en partie : elle retire exprès les dessins de couleur, et donne aux matières un relief tiré au hasard. Elle ne dit donc pas si une scène d'usine, qui a ses propres dessins, paraît vraie.
+- **Un défaut de mon relevé, pas du simulateur** : les pixels noirs venaient de la normale lue pixel par pixel. Pour mieux expliquer les reflets de vingt lampes, elle tournait parfois le dos à une autre, que la photo montre pourtant. Corrigé : une normale n'est gardée que si elle explique mieux les lampes que ses voisines ou que la forme, et jamais si elle éteint une lampe visible. Le reflet des non-métaux revient à un F0 de 0,10 au plus, l'essai à 0,30 délavait l'émail.
+
+  | erreur sur une pose et des lampes qui n'ont rien réglé | avant | après |
+  |---|---|---|
+  | `plate` | 0,184 | **0,102** |
+  | `moka_pot` | 0,124 | 0,117 |
+
+  « Avant » est le premier essai du même jour, F0 libre. Le détail du plastique noir passe de 0,15 à 0,25 à 0,07 à 0,13, pour 0,10 sur la photo.
+- **Conséquence** : les deux premiers tours du juge (E259) notaient en partie ce défaut. Un troisième tour est nécessaire. La conclusion d'E258 tient, et même davantage : une copie abîmée trompait déjà les réseaux comme la photo.
+- **Deux pistes fermées sur l'appareil d'OpenIllumination** :
+  1. L'écart photo et copie se répète d'un objet à l'autre pour les mêmes lampes (corrélation de 0,87 à 0,96), toutes presque en face de l'objectif. J'ai cru à un noir mal retiré. Faux : le noir vaut 6, 5, 10 partout, lampe en face ou non.
+  2. À contre-jour, la photo est de 0,1 à 0,3 plus claire qu'un mat pur (en logarithme), et la copie encore plus. C'est le duvet réglé des copies qui exagère. Nos lois d'usine, elles, encadrent les vraies matières mates (`labo.jumeaux.contrejour`, 24 tirages par sorte) : tissu de −0,09 à 0,76 pour une cordelette à 0,29. Seul le ballon (−0,18) passe un peu sous le caoutchouc. Rien à changer.
+
