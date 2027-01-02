@@ -458,8 +458,9 @@ def perte_cadres(sortie, reseau, g, m_max=1500, regions=0.5, comptes=None, secon
             zc = z[b].flatten(1)
             zs.append(zc[:, i].T), es.append(e.flatten()[i])
             if avec:
-                assert second[0][b].shape[1:] == e.shape, (second[0][b].shape, e.shape)
-                sc = second[0][b].flatten(1)
+                H, W = second[0][b].shape[1:]
+                assert H <= e.shape[0] and W <= e.shape[1] and not (e[H:] >= 0).any() and not (e[:, W:] >= 0).any(), (second[0][b].shape, e.shape)
+                sc = F.pad(second[0][b], (0, e.shape[1] - W, 0, e.shape[0] - H)).flatten(1)  # le réseau borde ses cadres à droite et en bas
                 ss.append(sc[:, i].T)
             blocs = e.reshape(h, 4, l, 4).permute(0, 2, 1, 3).reshape(h * l, 16)
             vote = torch.where(blocs[:, 5] >= 0, blocs[:, 5], blocs.amax(1))[ordre[b][garde[b]]]
