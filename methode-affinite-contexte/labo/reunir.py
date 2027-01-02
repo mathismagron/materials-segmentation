@@ -61,12 +61,14 @@ PIC, COMPARE, VU = slice(1, 6), slice(1, 8), slice(2, 7)  # tranches d'angle où
 # ------------------------------------------------------------------------------------------------ réunir
 
 
-def par_la_cote(T, n, niveau, bord=None, contact=0, vetos=(), ecart=0.0, aide=0.0):
+def par_la_cote(T, n, niveau, bord=None, contact=0, vetos=(), ecart=0.0, aide=0.0, chance=0.0):
     """Groupe de chaque pièce. Les groupes se réunissent tant que leur cote moyenne, plus le niveau, est positive, les plus proches d'abord. `T` : somme des cotes entre pièces, `n` : points de chaque pièce. Une pièce sans point reste seule.
 
     `bord` : longueur de frontière entre pièces. `contact` : ce que gagne la cote d'un groupe tout entouré par l'autre. `vetos` : [(valeur de chaque pièce, ce qui résume un groupe, ce qui oppose deux résumés)], deux groupes qu'un veto oppose ne se réunissent jamais (`labo.pic`, `labo.pbr_lampes`).
     `ecart` (E270) : à 0,5, la cote entre deux groupes se compte à partir de la moyenne de leurs cotes internes. C'est alors l'opposé du carré de la distance de leurs moyennes : une matière dispersée ne recule plus, et le niveau ne dépend plus
-    de l'objet. `aide` : ce que gagne un petit groupe, dont la cote est moins sûre, par facteur e de sa part de l'objet et par cinquième."""
+    de l'objet. `aide` : ce que gagne un petit groupe, dont la cote est moins sûre, par facteur e de sa part de l'objet et par cinquième.
+    `chance` (E271) : poids de la chance a priori que deux points de l'objet soient de la même matière, la somme des carrés des parts des groupes une fois la réunion faite. Forte si l'objet n'a qu'une matière, faible s'il en a quatorze :
+    nos réseaux ont appris à chances égales, c'est donc à la réunion d'en tenir compte."""
     g, T, n = np.arange(len(n)), T.copy(), n.astype(float)
     lus = [{k: resume(X[g == k]) for k in range(len(n))} for X, resume, _ in vetos]
     F = bord.copy() if contact else np.zeros_like(T)
@@ -90,7 +92,12 @@ def par_la_cote(T, n, niveau, bord=None, contact=0, vetos=(), ecart=0.0, aide=0.
     R = np.stack([cotes(a) for a in range(len(n))])
     while True:
         a, b = sorted(divmod(int(R.argmax()), len(n)))
-        if R[a, b] + niveau <= 0:
+        if chance:
+            part = n / n.sum()
+            p = min(0.999, max(0.001, float((part**2).sum() + 2 * part[a] * part[b])))
+            if R[a, b] + niveau + chance * np.log(p / (1 - p)) <= 0:
+                return g
+        elif R[a, b] + niveau <= 0:
             return g
         tour[a] += tour[b] - 2 * F[a, b]
         for X in (T, F):
@@ -127,12 +134,14 @@ def lire_niveau(t):
     """Un nombre, ou `rel_<part>_<étendue>_<quantile>` : `niveau_relatif`."""
     if t.startswith("ec"):  # `ec_<seuil>_<aide>` : réunir selon l'écart entre groupes (E270)
         return ("ec", *(float(x) for x in t.split("_")[1:]))
+    if t.startswith("ap"):  # `ap_<seuil>_<poids>` : l'écart entre groupes, et la chance a priori (E271)
+        return ("ap", *(float(x) for x in t.split("_")[1:]))
     return tuple(float(x) for x in t.split("_")[1:]) if t.startswith("rel") else float(t)
 
 
 def dire_niveau(x):
-    if isinstance(x, tuple) and x[0] == "ec":
-        return "ec_" + "_".join(f"{y:g}" for y in x[1:])
+    if isinstance(x, tuple) and x[0] in ("ec", "ap"):
+        return f"{x[0]}_" + "_".join(f"{y:g}" for y in x[1:])
     return "rel_" + "_".join(f"{y:g}" for y in x) if isinstance(x, tuple) else f"{x:g}"
 
 
@@ -276,7 +285,7 @@ def reunir(M, niveau=NIVEAU, seuil=SEUIL, graine=0, memo=None, contact=0):
     """Matière de chaque pièce. `seuil` 0 : pas d'épreuve du décor. `memo` : ce qui est déjà calculé, à garder d'un réglage à l'autre."""
     memo = {} if memo is None else memo
     if (niveau, contact) not in memo:
-        ec = {"niveau": niveau[1], "ecart": 0.5, "aide": niveau[2]} if isinstance(niveau, tuple) else {"niveau": niveau}
+        ec = {"niveau": niveau[1], "ecart": 0.5, "aide" if niveau[0] == "ec" else "chance": niveau[2]} if isinstance(niveau, tuple) else {"niveau": niveau}
         memo[niveau, contact] = par_la_cote(M["T"], M["n"], bord=M["bord"], contact=contact, vetos=M.get("vetos", ()), **ec)
     g = memo[niveau, contact]
     while seuil:
@@ -562,7 +571,7 @@ def faire_un(objet, a):
         M = vlm.avec_avis(M, brut, a.vlm[2], a.vlm[0], a.vlm[1], a.trame[0] if a.trame else None)
     for x in a.niveaux:
         carte = a.sortie / nom_de(a, x)
-        x = niveau_relatif(nos, *x) if isinstance(x, tuple) and x[0] != "ec" else x
+        x = niveau_relatif(nos, *x) if isinstance(x, tuple) and x[0] not in ("ec", "ap") else x
         g = reunir(M, x, 0 if a.sans_decor else a.seuil, memo=memo, contact=a.contact)
         if a.autre:
             g, faites = reconcilier(M, g, groupes_de_carte(Path(str(a.autre).replace("{objet}", objet)) / objet / "3d" / f"{objet}_surface.npz", M["P"]))

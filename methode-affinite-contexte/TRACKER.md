@@ -6606,3 +6606,23 @@ La copie fidèle d'un objet de contrôle se fabrique avec ses propres photos (c'
   1. `Shoe`, `minotaur` et `plate` en photo, et leurs copies : la moyenne ne perd pas plus de 0,02 sur la règle d'aujourd'hui. Sinon la règle est rejetée ou limitée.
   2. Douze chaussures neuves du banc : +0,05 au moins.
   3. Les autres objets de développement (`dev2`, `dev3`, OpenIllumination, `juge230` ouvert) : pas plus de 0,02 perdu en moyenne.
+
+- **Lecture du critère 1 d'E270, 2027-01-02 à 06:42 UTC : manqué, règle rejetée.** En photo, `Shoe` passe de 0,815 à 0,694 et le plus gros groupe de `plate` de 0,96 à 0,78. `minotaur` monte un peu (0,841 à 0,864). C'est ce qu'E118 avait déjà vu : un seuil sévère convient aux objets riches et coupe les autres.
+
+### E271. La chance a priori : ce que la réunion oubliait
+
+- **Idée** : D1 et P9 ont appris avec autant de poids pour « même matière » que pour « autre matière ». Leur cote suppose donc une chance sur deux. Or deux points pris au hasard sont de la même matière une fois sur une dans une assiette, et une fois sur dix dans une chaussure à quatorze matières. La réunion doit ajouter cette chance, et elle la connaît : c'est la somme des carrés des parts des groupes, une fois la réunion faite.
+- **Règle** (`reunir.par_la_cote(ecart, chance)`, niveau `ap_2.75_0.5`) : deux groupes se réunissent tant que −(distance de leurs moyennes) + contact + 0,5 × logit(chance) reste au-dessus de −2,75.
+- **Réglage**, trente et une lectures, huit objets, chaque objet pesant pareil, la photo de `sneakers` mise à part. Les huit plis, chacun sans son objet, choisissent le même réglage :
+
+  | | règle d'E239 | la même, seuil réglé, sans chance | **avec la chance** |
+  |---|---|---|---|
+  | chaque objet laissé de côté | 0,884 | | **0,928** |
+  | au mieux sur tous | | 0,916 | 0,928 |
+
+  Vraies photos : `moka_pot` 0,855 à 0,947, `minotaur` 0,841 à 0,955, `plate` 0,955 à 0,994, `sneakers` 0,743 à 0,882, mais `Shoe` 0,815 à 0,683.
+- **Ce n'est pas une preuve** : tous ces objets ont servi à choisir la règle ou à en avoir l'idée. Ces notes sont sur les pièces, avant les bords.
+- **Critère, écrit le 2027-01-02 à 06:52 UTC, règle figée, avant toute lecture d'un autre objet** :
+  1. Objets jamais regardés avec cette règle (`dev2`, `dev3`, OpenIllumination, chaussures ouvertes de `juge230`), mêmes avis, seule la règle change : la moyenne ne perd rien (au moins −0,005), et les objets à huit matières ou plus gagnent.
+  2. Douze chaussures neuves du banc : +0,05 au moins.
+  3. De bout en bout, les cinq vrais objets de développement gagnent 0,02 au moins sur G5.
