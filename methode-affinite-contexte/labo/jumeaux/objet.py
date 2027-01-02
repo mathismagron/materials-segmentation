@@ -166,7 +166,7 @@ class Objet:
                 from labo.sim2.banque import Fiches
 
                 x = T.Scene.gpu(tuple(ref))
-                tab[i, T.SUR["tA"]], tab[i, T.SUR["nA"]], tab[i, T.SUR["cA"]] = d, x.shape[0], 1 / Fiches.lire(tuple(ref), "cote")
+                tab[i, T.SUR["tA"]], tab[i, T.SUR["nA"]], tab[i, T.SUR["cA"]] = d, x.shape[0], 1 / (mats[i].get("coteA") or Fiches.lire(tuple(ref), "cote"))
                 gros.append(x.half().reshape(-1))
                 d += x.shape[0] ** 2
         sc.tuiles = T.dr.cuda.ad.Float16(torch.cat(gros) if gros else torch.zeros(8, device=DEV, dtype=torch.float16))

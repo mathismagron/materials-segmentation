@@ -25,7 +25,8 @@ FLOU, BRUIT = 0.45, ((5e-9, 3e-10, 1.3e-9), (4e-5, 1.2e-5, 1.85e-5))  # variance
 # Chaque copie dit d'où viennent la couleur, le relief et le reflet. photo : lu pixel par pixel. uni : une couleur par matière (`unir`). maille : le maillage seul. usine : une matière de nos lois
 VERSIONS = {"A": ("photo", "photo", "regle"), "B": ("photo", "maille", "regle"), "C": ("uni", "photo", "regle"), "D": ("uni", "usine", "usine"), "E": ("photo", "photo", "usine"), "F": ("uni", "usine", "regle"),
             "I": ("photo", "usine", "usine"),
-            "G": ("uni", "mesuree", "mesuree"), "H": ("photo", "mesuree", "mesuree"), "J": ("clarte", "photo", "regle"), "K": ("teinte", "photo", "regle"), "L": ("lisse", "photo", "regle"), "M": ("fin", "photo", "regle"), "N": ("uni", "mesuree", "regle"), "P": ("photo", "photo", "unique"), "Q": ("uni", "photo", "usine"), "R": ("uni", "photo", "mesuree")}  # G : la copie D, avec la loi du relief mesurée sur de vraies matières (E260)
+            "G": ("uni", "mesuree", "mesuree"), "H": ("photo", "mesuree", "mesuree"), "J": ("clarte", "photo", "regle"), "K": ("teinte", "photo", "regle"), "L": ("lisse", "photo", "regle"), "M": ("fin", "photo", "regle"), "N": ("uni", "mesuree", "regle"), "P": ("photo", "photo", "unique"), "Q": ("uni", "photo", "usine"), "R": ("uni", "photo", "mesuree"),
+            "S": ("uni", "voisine", "voisine")}  # G : la copie D, avec la loi du relief mesurée sur de vraies matières (E260)
 # Matière annoncée par l'annotation -> sorte de nos lois (`labo.sim2.matieres.SORTES`), premier mot trouvé
 SORTES = (("aluminium", "metal:aluminium"), ("laiton", "metal:laiton"), ("bronze", "metal:bronze"), ("dorure", "metal:or"), ("couche_verte", "pierre_brute"), ("marbre", "pierre_polie"), ("peinture", "laque"), ("bois_laque", "bois_verni"),
           ("bois", "bois_brut"), ("ceramique", "email"), ("plastique_noir", "plastique_satine"), ("film", "plastique_satine"), ("plastique", "plastique_satine"), ("mousse", "mousse"), ("caoutchouc", "caoutchouc"), ("daim", "daim"),
@@ -284,7 +285,7 @@ def melanger(o, v, uni, vraie, genre):
     return (a + (s if genre == "lisse" else d - s)).exp().clamp(0.001, 0.95)
 
 
-def d_usine(o, pas, graine, mesuree=False):
+def d_usine(o, pas, graine, mesuree=False, voisine=False):
     """Une matière de nos lois pour chaque matière de l'objet, de la même sorte, deux à deux distinctes comme l'usine l'exige. Rend (fiches pour `Objet.poser`, tuiles)."""
     import random
 
@@ -301,10 +302,18 @@ def d_usine(o, pas, graine, mesuree=False):
         L.append(m)
     F = [{"metal": bool(m["metal"]), "r1": m["r"], "r2": min(1.0, m["r"] * m["ratio2"]), "w2": m["w2"], "f0": np.array(m["f0"]), "sigma": min(1.0, m["sigma"]), "sheen": m["sheen"], "sheen_r": m["sheen_r"], "vernis": m["vernis"],
           "vernis_r": m["vernis_r"], "sss_mm": m["sss_mm"], "sorte": m["nom"]} for m in L]
-    if mesuree:
+    if mesuree or voisine:
+        from labo.sim2 import traceur as T
+        from labo.sim2.contenu import rapprocher
         from labo.sim2.mesuree_loi import caler
 
-        for f, c in zip(F, caler({"mats": [{"metal": m["metal"], "substance": m["sur"], "sorte": m["sorte"], "nom": m["nom"], "r_ref": m["r"], **({"tuileA": m["A"]} if m["A"] else {})} for m in L]}, graine)["mats"]):
+        d = {"mats": [{"metal": m["metal"], "substance": m["sur"], "sorte": m["sorte"], "nom": m["nom"], "r_ref": m["r"], **({"tuileA": m["A"], "coteA": M.Fiches.lire(tuple(m["A"]), "cote")} if m["A"] else {})} for m in L]}
+        if voisine:  # une « scène » d'une face par matière : mêmes règles que pour l'usine
+            d, g = rapprocher(d, {"e": np.arange(o.K), "r1": np.repeat([m["r"] for m in L], 3), "r2": np.repeat([min(1.0, m["r"] * m["ratio2"]) for m in L], 3)}, graine)
+            for i, (f, m, c) in enumerate(zip(F, L, d["mats"])):
+                f["r1"], f["r2"], m["A"] = float(g["r1"][3 * i]), float(g["r2"][3 * i]), c.get("tuileA") or m["A"]
+                f.update({k: c[k] for k in (*T.VARIE, "coteA") if k in c})
+        for f, c in zip(F, caler(d, graine)["mats"]):
             f.update({k: c[k] for k in ("rebond", "ampA") if k in c})
             if x := c.get("reflet_mesure"):
                 f.update({"r1": x["r"], "r2": min(1.0, x["r"] * x["ratio2"]), "w2": x["w2"], "f0": np.full(3, x["f0"]), "sigma": x["sigma"], "sheen": x["sheen"], "sheen_r": x["sheen_r"]})
@@ -380,15 +389,15 @@ def principal():
     usine = {}
     for n in d:  # « D2 » : la version D, second tirage
         couleur, relief, reflet = VERSIONS[n[0]]
-        F, tuiles = d_usine(o, float(torch.median((V[0]["P"] - t(o.camera(regl[0])[1])).norm(dim=1))) / o.camera(regl[0])[2][0], int(n[1:] or 0), "mesuree" in (relief, reflet)) if {relief, reflet} & {"usine", "mesuree"} else (None, None)
+        F, tuiles = d_usine(o, float(torch.median((V[0]["P"] - t(o.camera(regl[0])[1])).norm(dim=1))) / o.camera(regl[0])[2][0], int(n[1:] or 0), "mesuree" in (relief, reflet), "voisine" in (relief, reflet)) if {relief, reflet} & {"usine", "mesuree", "voisine"} else (None, None)
         if reflet == "unique":  # témoin : le même reflet partout. Si la copie garde les confusions, la couleur et le relief lus les expliquent à eux seuls
             j = int(np.argmax([(V[0]["mat"] == i).sum().item() for i in range(o.K)]))
             ici = [mats[j]] * o.K
         elif reflet == "regle" and relief == "mesuree":  # le reflet réglé, mais le relief et son effacement par la loi mesurée
             ici = [{**m, **{k: f[k] for k in ("ampA", "rebond") if k in f}} for m, f in zip(mats, F)]
         else:
-            ici = F if reflet in ("usine", "mesuree") else mats
-        usine[n] = (ici, tuiles if relief in ("usine", "mesuree") else None)
+            ici = F if reflet in ("usine", "mesuree", "voisine") else mats
+        usine[n] = (ici, tuiles if relief in ("usine", "mesuree", "voisine") else None)
         if tuiles:
             bilan[f"usine_{n}"] = [[o.noms[i], F[i]["sorte"], tuiles[i], round(float(F[i]["r1"]), 3)] for i in range(o.K)]
     uv = o.coordonnees()
@@ -413,9 +422,9 @@ def principal():
                 r["rho"], r["f0"] = uni, uni_f0
             elif couleur != "photo":
                 r["rho"], r["f0"] = melanger(o, v, uni, base["rho"], couleur), uni_f0 if couleur == "teinte" else base["f0"]
-            if relief in ("usine", "mesuree"):
+            if relief in ("usine", "mesuree", "voisine"):
                 r["n"], r["motif"] = torch.zeros_like(base["n"]), True
-            if reflet in ("usine", "mesuree"):
+            if reflet in ("usine", "mesuree", "voisine"):
                 r["f0"] = torch.zeros_like(base["f0"])
             o.poser(usine[n][0], faces, usine[n][1], uv)
             I = torch.cat([capteur(o, o.tracer(k, v["pix"][z:z + 400_000], a.spp, 1000 + k, {x: y[z:z + 400_000] if torch.is_tensor(y) else y for x, y in r.items()}, flou=FLOU), k, 7 * k + z) for z in range(0, len(v["pix"]), 400_000)])
